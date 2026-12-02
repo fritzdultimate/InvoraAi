@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\BotController;
 use App\Http\Controllers\Api\V1\DashboardController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\ProfileController;
+use App\Http\Controllers\Api\V1\EmailChangeController;
 use App\Http\Controllers\Api\V1\ReferralController;
 use App\Http\Controllers\Api\V1\WalletController;
 use Illuminate\Support\Facades\Route;
@@ -51,6 +52,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::put('/profile', [ProfileController::class, 'update']);
     Route::put('/profile/password', [ProfileController::class, 'password'])->middleware('throttle:6,1');
     Route::put('/profile/preferences', [ProfileController::class, 'preferences']);
+
+    Route::prefix('profile/email')->middleware('throttle:6,1')->group(function () {
+        Route::get('/status', [EmailChangeController::class, 'status']);
+        Route::post('/request', [EmailChangeController::class, 'request']);
+        Route::post('/confirm-old', [EmailChangeController::class, 'confirmOld']);
+        Route::post('/verify-new', [EmailChangeController::class, 'verifyNew']);
+    });
 
     Route::get('/notifications', [NotificationController::class, 'index']);
     Route::get('/notifications/unread', [NotificationController::class, 'unread']);

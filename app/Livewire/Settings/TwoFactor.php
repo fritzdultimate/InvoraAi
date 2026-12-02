@@ -54,6 +54,10 @@ class TwoFactor extends Component
      */
     public function enable(EnableTwoFactorAuthentication $enableTwoFactorAuthentication): void
     {
+        if ($this->blockedWhileLocked()) {
+            return;
+        }
+
         $enableTwoFactorAuthentication(auth()->user());
 
         if (! $this->requiresConfirmation) {
@@ -127,6 +131,10 @@ class TwoFactor extends Component
      */
     public function disable(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
+        if ($this->blockedWhileLocked()) {
+            return;
+        }
+
         $disableTwoFactorAuthentication(auth()->user());
 
         $this->twoFactorEnabled = false;
@@ -178,5 +186,21 @@ class TwoFactor extends Component
             'description' => __('To finish enabling two-factor authentication, scan the QR code or enter the setup key in your authenticator app.'),
             'buttonText' => __('Continue'),
         ];
+    }
+
+    /**
+     * Two-factor changes are paused for 24h after an email change.
+     */
+    private function blockedWhileLocked(): bool
+    {
+        $user = auth()->user();
+
+        if ($user->sensitiveActionsLocked()) {
+            $this->addError('twoFactor', 'For your security, two-factor settings are locked for 24 hours after an email change. You can change them after ' . $user->sensitive_actions_locked_until->format('M j, Y g:i A') . '.');
+
+            return true;
+        }
+
+        return false;
     }
 }

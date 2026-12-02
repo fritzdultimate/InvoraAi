@@ -17,12 +17,22 @@ class WithdrawalRules {
         self::maximumAmount($amount);
         // self::kycRequired($user);
         self::cooldownCheck($user);
+        self::sensitiveLockCheck($user);
     }
 
     protected static function kycRequired($user) {
         if($user->kyc_status !== 'approved') {
             throw new DomainException(
                 "For security and compliance reasons, you must complete KYC verification before proceeding."
+            );
+        }
+    }
+
+    protected static function sensitiveLockCheck(User $user): void {
+        if ($user->sensitiveActionsLocked()) {
+            throw new DomainException(
+                'For your security, withdrawals are paused for 24 hours after an email change. You can withdraw again after '
+                . $user->sensitive_actions_locked_until->format('M j, Y g:i A') . '.'
             );
         }
     }

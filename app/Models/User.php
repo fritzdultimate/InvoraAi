@@ -85,6 +85,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         'notify_security_alerts',
         'last_verification_sent_at',
         'email_verified_at',
+        'sensitive_actions_locked_until',
         'pss',
         'has_seen_tour',
         'can_receive_referral_bonus',
@@ -118,6 +119,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
     {
         return [
             'email_verified_at' => 'datetime',
+            'sensitive_actions_locked_until' => 'datetime',
             'password' => 'hashed',
             'suspended_at' => 'datetime',
             'dob' => 'date',
@@ -253,5 +255,21 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
 
     public function challengeEntries() {
         return $this->hasMany(ChallengeEntry::class);
+    }
+
+    public function sensitiveActionsLocked(): bool
+    {
+        return $this->sensitive_actions_locked_until !== null
+            && $this->sensitive_actions_locked_until->isFuture();
+    }
+
+    public function lockSensitiveActions(int $hours = 24): void
+    {
+        $this->forceFill(['sensitive_actions_locked_until' => now()->addHours($hours)])->save();
+    }
+
+    public function emailChangeRequests()
+    {
+        return $this->hasMany(\App\Models\EmailChangeRequest::class);
     }
 }

@@ -6,7 +6,11 @@
             <flux:input wire:model="name" :label="__('Name')" type="text" required autofocus autocomplete="name" />
 
             <div>
-                <flux:input wire:model="email" :label="__('Email')" type="email" required autocomplete="email" />
+                <flux:input wire:model="email" :label="__('Email')" type="email" readonly />
+
+                <flux:text class="mt-2 text-sm">
+                    <flux:link href="{{ route('email.edit') }}">{{ __('Change email address') }}</flux:link>
+                </flux:text>
 
                 @if (auth()->user() instanceof \Illuminate\Contracts\Auth\MustVerifyEmail &&! auth()->user()->hasVerifiedEmail())
                     <div>
