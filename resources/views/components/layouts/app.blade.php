@@ -97,6 +97,7 @@
                 <div 
                     x-data="{ show: false, message: '' }"
                     x-on:success.window="
+                        if (! $event.detail || ! $event.detail.message) return;
                         show = true;
                         message = $event.detail.message;
                         setTimeout(() => show = false, 3000);
@@ -115,6 +116,7 @@
                 <div 
                     x-data="{ show: false, message: '', timeout: null }"
                     x-on:error.window="
+                        if (! $event.detail || ! $event.detail.message) return;
                         if (timeout) clearTimeout(timeout);
                         show = true;
                         message = $event.detail.message;
@@ -124,7 +126,7 @@
                     x-cloak
                     class="invora-toast error"
                 >
-                    <div class="toast-icon">✓</div>
+                    <div class="toast-icon">✕</div>
                     <div class="toast-content">
                         <div class="toast-title">Error</div>
                         <div x-text="message" class="toast-message"></div>
