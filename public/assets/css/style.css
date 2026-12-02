@@ -8968,3 +8968,14 @@ h6, .h6 {
     padding-right: 76px;
   }
 }
+/* Mobile sidebar scroll fix:
+   .sidebar-menu-area only got a bounded height + overflow inside the
+   min-width:1200px breakpoint, so on phones/tablets the lower nav items
+   ran past the screen with no way to scroll to them. */
+@media (max-width: 1199px){
+  .sidebar-menu-area{
+    height: calc(100vh - 72px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
