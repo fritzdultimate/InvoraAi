@@ -13,10 +13,15 @@ class Notification extends Model {
         'created_at' => 'datetime'
     ];
 
-    // Global notifications plus the ones sent to this user
+    // The user's own notifications, plus global ones created after they joined
+    // (so a new account doesn't inherit the whole history of global notifications).
     public function scopeVisibleTo($query, $user) {
         return $query->where(function ($q) use ($user) {
-            $q->whereNull('notifications.user_id')->orWhere('notifications.user_id', $user->id);
+            $q->where('notifications.user_id', $user->id)
+              ->orWhere(function ($g) use ($user) {
+                  $g->whereNull('notifications.user_id')
+                    ->where('notifications.created_at', '>=', $user->created_at);
+              });
         });
     }
 

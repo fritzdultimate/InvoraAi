@@ -63,6 +63,23 @@
             </span>
         </a>
 
+        <!-- EMAIL ADDRESS -->
+        <a href="{{ route('email.edit') }}" wire:navigate class="invora-security-card invora-security-card--link">
+            <div class="left">
+                <i class="ri-mail-line"></i>
+
+                <div>
+                    <div class="title">Email Address</div>
+                    <div class="sub">{{ auth()->user()->email }}</div>
+                </div>
+            </div>
+
+            <span class="invora-2fa-status" data-on="false">
+                Change
+                <i class="ri-arrow-right-s-line"></i>
+            </span>
+        </a>
+
         <!-- LOGIN ALERTS -->
         <div class="invora-security-card">
             <div class="left">
