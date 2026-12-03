@@ -9,7 +9,7 @@
 
     @include('components.landing.strategy-breakdown')
 
-    @include('components.landing.video-guides')
+    @include('components.landing.video-guides-cta')
 
     @include('components.landing.roadmap')
 

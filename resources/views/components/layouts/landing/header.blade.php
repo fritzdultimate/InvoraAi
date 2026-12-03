@@ -25,6 +25,7 @@
                                         <ul class="sub-menu">
                                             <li><a href="{{ route('faq') }}">FAQs</a></li>
                                             <li><a href="{{ route('how-it-works') }}">How it works</a></li>
+                                            <li><a href="{{ route('guides') }}">Guides</a></li>
                                             <li><a href="{{ route('trading-bots') }}">Trading bots</a></li>
                                             <li><a href="{{ route('trading-execution') }}">Trading Execution</a></li>
                                             <li><a href="{{ route('trading-guidelines') }}">Trading Guidelines</a></li>

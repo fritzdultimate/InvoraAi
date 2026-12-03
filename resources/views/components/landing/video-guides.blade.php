@@ -1,3 +1,5 @@
+@props(['showHead' => true])
+
 @php
     $guides = [
         [
@@ -80,6 +82,7 @@
 
 <section class="invora-guides-wrap" aria-label="Video guides">
     <div class="container">
+        @if ($showHead)
         <div class="invora-guides-head">
             <h6 class="invora-guides-eyebrow">SEE IT IN ACTION</h6>
             <h2 class="invora-guides-title">Watch how it works, step by step</h2>
@@ -88,6 +91,7 @@
                 verify, fund, withdraw, and earn with referrals.
             </p>
         </div>
+        @endif
 
         <div class="row g-4">
             @foreach ($guides as $g)
