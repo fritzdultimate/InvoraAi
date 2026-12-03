@@ -20,7 +20,5 @@
 
     <x-landing.how-it-works />
 
-    <x-landing.video-guides />
-
     <x-landing.marketing-cta />
 </div>

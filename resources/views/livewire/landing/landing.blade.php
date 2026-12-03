@@ -9,6 +9,8 @@
 
     @include('components.landing.strategy-breakdown')
 
+    @include('components.landing.video-guides')
+
     @include('components.landing.roadmap')
 
     @include('components.landing.mobile-app-coming-soon')
