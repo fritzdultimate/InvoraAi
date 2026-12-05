@@ -11,6 +11,7 @@ use App\Models\RankBonus;
 use App\Models\UnilevelPercentage;
 use App\Models\User;
 use App\Models\UserRank;
+use App\Services\Bonus\BonusPayout;
 use App\Services\Wallet\WalletService;
 use Illuminate\Support\Facades\DB;
 
@@ -47,7 +48,7 @@ class RankEvaluatorService {
                 );
 
             
-                RankBonus::firstOrCreate(
+                $rankBonus = RankBonus::firstOrCreate(
                     [
                         'user_id' => $user->id,
                         'rank_id' => $rank->id,
@@ -58,6 +59,11 @@ class RankEvaluatorService {
                         'locked_at' => now(),
                     ]
                 );
+
+                // only new bonuses, older locked ones wait for admin approval
+                if ($rankBonus->wasRecentlyCreated && BonusPayout::rankIsAuto()) {
+                    BonusPayout::creditRankBonus($rankBonus);
+                }
 
                 // if ($rankBonus->wasRecentlyCreated) {
                 //     WalletService::credit(
@@ -110,7 +116,7 @@ class RankEvaluatorService {
         if ($bonus <= 0) return;
 
         DB::transaction(function () use ($user, $bonus) {
-            DailyResidualBonus::firstOrCreate(
+            $residualBonus = DailyResidualBonus::firstOrCreate(
                 [
                     'user_id' => $user->id,
                     'created_at' => now()->startOfDay(),
@@ -122,6 +128,10 @@ class RankEvaluatorService {
                     'status' => 'locked'
                 ]
             );
+
+            if ($residualBonus->wasRecentlyCreated && BonusPayout::residualIsAuto()) {
+                BonusPayout::creditResidualBonus($residualBonus);
+            }
 
             // if ($residualBonus->wasRecentlyCreated) {
 
