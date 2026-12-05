@@ -170,6 +170,39 @@
         <!-- LEFT -->
         <div class="invora-profile-main">
 
+            <!-- USERNAME -->
+            <div class="invora-card mb-4">
+                <div class="invora-card-header">
+                    <i class="ri-at-line"></i> Username
+                </div>
+
+                <div class="invora-form-grid">
+                    <div class="invora-input full">
+                        <label>Username</label>
+                        <input type="text" wire:model.defer="username" @disabled($usernameNextChange)>
+
+                        @error('username')
+                            <span class="form-error">{{ $message }}</span>
+                        @enderror
+
+                        <small class="text-gray-400">
+                            @if ($usernameNextChange)
+                                You can change your username again on {{ $usernameNextChange->format('M j, Y g:i A') }}.
+                            @else
+                                Letters, numbers, - and _ only. You can change it once every 7 days.
+                            @endif
+                        </small>
+                    </div>
+                </div>
+
+                @unless ($usernameNextChange)
+                    <button class="invora-btn-primary" wire:click="updateUsername">
+                        <span wire:target="updateUsername" wire:loading.remove>Update Username</span>
+                        <span class="spinner" wire:loading wire:target="updateUsername"></span>
+                    </button>
+                @endunless
+            </div>
+
             <!-- PERSONAL -->
             <div class="invora-card">
                 <div class="invora-card-header">

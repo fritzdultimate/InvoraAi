@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
+use App\Services\UsernameService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\ValidationException;
@@ -34,6 +35,16 @@ class ProfileController extends Controller
 
         return (new UserResource($request->user()->fresh()))
             ->additional(['message' => 'Profile updated successfully.']);
+    }
+
+    public function username(Request $request)
+    {
+        $request->validate(['username' => ['required', 'string']]);
+
+        UsernameService::change($request->user(), $request->username);
+
+        return (new UserResource($request->user()->fresh()))
+            ->additional(['message' => 'Username updated successfully.']);
     }
 
     public function password(Request $request)

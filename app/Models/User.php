@@ -94,6 +94,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
         'can_receive_rank_residual_bonus',
         'leader_since',
         'leader_set_by',
+        'username_changed_at',
     ];
 
     /**
@@ -123,6 +124,7 @@ class User extends Authenticatable implements FilamentUser, HasAppAuthentication
             'password' => 'hashed',
             'suspended_at' => 'datetime',
             'dob' => 'date',
+            'username_changed_at' => 'datetime',
             // Fortify's TwoFactorAuthenticatable trait writes this column as a
             // timestamp but this model never cast it, so it came back from the
             // database as a plain string — breaking any ->format() call on it

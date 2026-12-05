@@ -3,6 +3,7 @@
 namespace App\Livewire\Settings;
 
 use App\Models\User;
+use App\Services\UsernameService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Validation\Rule;
@@ -30,14 +31,10 @@ class Profile extends Component
     {
         $user = Auth::user();
 
-        $validated = $this->validate([
-            'name' => ['required', 'string', 'max:255'],
-        ]);
-
         // Email is changed through the dedicated, verified flow (see EmailChange),
-        // so only the name is updated here.
-        $user->fill(['name' => $validated['name']]);
-        $user->save();
+        // so only the username is updated here.
+        UsernameService::change($user, $this->name, 'name');
+        $this->name = $user->name;
 
         $this->dispatch('profile-updated', name: $user->name);
     }

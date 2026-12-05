@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Dashboard;
 
+use App\Services\UsernameService;
 use Illuminate\Support\Facades\Hash;
 use Livewire\Component;
 
@@ -14,6 +15,7 @@ class Profile extends Component
     public $password_confirmation;
     public $country;
     public $dob;
+    public $username;
 
     public function updatePassword() {
         $user = auth()->user();
@@ -39,6 +41,15 @@ class Profile extends Component
         ]);
 
         $this->dispatch('success', message: 'Password updated successfully.');
+    }
+
+    public function updateUsername() {
+        $user = auth()->user();
+
+        UsernameService::change($user, (string) $this->username);
+
+        $this->username = $user->name;
+        $this->dispatch('success', message: 'Username updated successfully.');
     }
 
     public function updateChanges() {
@@ -77,11 +88,14 @@ class Profile extends Component
         $user = auth()->user();
         $this->fullname = $user->firstname . ' ' . $user->lastname;
         $this->phone = $user->phone_number;
+        $this->username = $user->name;
         $this->country = $user->country;
         
         $this->dob = $user->dob?->format('Y-m-d');
     }
     public function render() {
-        return view('livewire.dashboard.profile');
+        return view('livewire.dashboard.profile', [
+            'usernameNextChange' => UsernameService::nextChangeAt(auth()->user()),
+        ]);
     }
 }

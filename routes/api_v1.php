@@ -50,6 +50,7 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/referrals/bonuses', [ReferralController::class, 'bonuses']);
 
     Route::put('/profile', [ProfileController::class, 'update']);
+    Route::put('/profile/username', [ProfileController::class, 'username'])->middleware('throttle:6,1');
     Route::put('/profile/password', [ProfileController::class, 'password'])->middleware('throttle:6,1');
     Route::put('/profile/preferences', [ProfileController::class, 'preferences']);
 

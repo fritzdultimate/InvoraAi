@@ -61,7 +61,9 @@ class  Register extends Component {
         DB::beginTransaction();
 
         try{
-            $username = Str::slug($firstName . '-' . $lastName) . rand(100, 999);
+            do {
+                $username = Str::slug($firstName . '-' . $lastName) . rand(100, 999);
+            } while (User::where('name', $username)->exists());
             $referrer = User::where('affiliate_code', $this->ref)->first();
             $user = User::create([
                 'firstname' => $firstName,

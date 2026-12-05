@@ -13,6 +13,7 @@ class UserResource extends JsonResource
             'id' => $this->id,
             'name' => trim($this->firstname . ' ' . $this->lastname),
             'username' => $this->name,
+            'username_can_change_at' => \App\Services\UsernameService::nextChangeAt($this->resource)?->toIso8601String(),
             'email' => $this->email,
             'referral_code' => $this->affiliate_code,
             'country' => $this->country,
