@@ -6,7 +6,9 @@ use App\Enums\CardOrderStatus;
 use App\Models\CardOrder;
 use App\Services\Card\CardOrderException;
 use App\Services\Card\CardOrderService;
+use App\Services\Card\CardWalletService;
 use Filament\Actions\Action;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Notifications\Notification;
@@ -45,10 +47,9 @@ class CardOrderActions
                 ->icon('heroicon-o-bolt')
                 ->color('success')
                 ->visible(fn (CardOrder $record) => self::next($record) === CardOrderStatus::ACTIVE)
-                ->modalDescription('Only the last 4 digits and expiry are stored. Never enter the full card number.')
+                ->requiresConfirmation()
+                ->modalDescription('The customer can top up and use the card balance once it is active.')
                 ->schema([
-                    TextInput::make('last_four')->label('Last 4 digits')->required()->length(4)->regex('/^\d{4}$/'),
-                    TextInput::make('expiry')->label('Expiry (MM/YY)')->required()->regex('#^(0[1-9]|1[0-2])/\d{2}$#')->placeholder('09/30'),
                     Textarea::make('user_message')->label('Message to customer (optional)')->rows(2),
                 ])
                 ->action(fn (array $data, CardOrder $record) => self::run(
@@ -69,6 +70,48 @@ class CardOrderActions
                 ->action(fn (array $data, CardOrder $record) => self::run(
                     fn () => app(CardOrderService::class)->reject($record, $data['reason']),
                     'Order rejected and fee refunded'
+                )),
+
+            Action::make('adjust')
+                ->label('Adjust balance')
+                ->icon('heroicon-o-banknotes')
+                ->color('gray')
+                ->visible(fn (CardOrder $record) => $record->status === CardOrderStatus::ACTIVE)
+                ->modalDescription(fn (CardOrder $record) => 'Current card balance: $'.number_format($record->balance, 2).'. This changes the card only, not the wallet.')
+                ->schema([
+                    Radio::make('type')->options(['credit' => 'Credit (add)', 'debit' => 'Debit (take)'])->default('credit')->inline()->required(),
+                    TextInput::make('amount')->numeric()->minValue(0.01)->prefix('$')->required(),
+                    TextInput::make('description')->label('Shown in the card history')->required()->maxLength(150),
+                ])
+                ->action(fn (array $data, CardOrder $record) => self::run(
+                    fn () => app(CardWalletService::class)->adjust($record, $data['type'], (float) $data['amount'], $data['description'], auth()->user()),
+                    'Card balance updated'
+                )),
+
+            Action::make('freeze')
+                ->label('Freeze card')
+                ->icon('heroicon-o-lock-closed')
+                ->color('warning')
+                ->visible(fn (CardOrder $record) => $record->status === CardOrderStatus::ACTIVE && ! $record->isFrozen())
+                ->requiresConfirmation()
+                ->modalDescription('The customer can\'t top up or move money off the card while it is frozen.')
+                ->schema([
+                    TextInput::make('reason')->label('Reason shown to the customer (optional)')->maxLength(200),
+                ])
+                ->action(fn (array $data, CardOrder $record) => self::run(
+                    fn () => app(CardWalletService::class)->freeze($record, $data['reason'] ?? null),
+                    'Card frozen'
+                )),
+
+            Action::make('unfreeze')
+                ->label('Unfreeze card')
+                ->icon('heroicon-o-lock-open')
+                ->color('success')
+                ->visible(fn (CardOrder $record) => $record->isFrozen())
+                ->requiresConfirmation()
+                ->action(fn (CardOrder $record) => self::run(
+                    fn () => app(CardWalletService::class)->unfreeze($record),
+                    'Card unfrozen'
                 )),
 
             Action::make('note')

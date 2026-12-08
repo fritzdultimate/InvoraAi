@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CardOrders;
 use App\Enums\CardOrderStatus;
 use App\Filament\Resources\CardOrders\Pages\ListCardOrders;
 use App\Filament\Resources\CardOrders\Pages\ViewCardOrder;
+use App\Filament\Resources\CardOrders\RelationManagers\TransactionsRelationManager;
 use App\Filament\Resources\CardOrders\Schemas\CardOrderInfolist;
 use App\Filament\Resources\CardOrders\Tables\CardOrdersTable;
 use App\Models\CardOrder;
@@ -34,6 +35,13 @@ class CardOrderResource extends Resource
     public static function table(Table $table): Table
     {
         return CardOrdersTable::configure($table);
+    }
+
+    public static function getRelations(): array
+    {
+        return [
+            TransactionsRelationManager::class,
+        ];
     }
 
     public static function canCreate(): bool

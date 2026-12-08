@@ -169,7 +169,7 @@ class CardOrderService
 
     /**
      * Moves an order one step forward: approved, processing, shipped or active.
-     * $data carries courier/tracking for shipped and last_four/expiry for active.
+     * $data carries courier/tracking for shipped. The card number is generated on approval.
      */
     public function advance(CardOrder $order, CardOrderStatus $to, array $data = []): CardOrder
     {
@@ -191,23 +191,20 @@ class CardOrderService
                     'tracking_number' => $data['tracking_number'] ?? null,
                     'tracking_url' => $data['tracking_url'] ?? null,
                 ],
-                CardOrderStatus::ACTIVE => $changes += [
-                    'activated_at' => now(),
-                    'last_four' => $data['last_four'] ?? null,
-                    'expiry' => $data['expiry'] ?? null,
-                ],
+                CardOrderStatus::ACTIVE => $changes['activated_at'] = now(),
                 default => null,
             };
-
-            if ($to === CardOrderStatus::ACTIVE && (! preg_match('/^\d{4}$/', $changes['last_four'] ?? '') || ! preg_match('#^(0[1-9]|1[0-2])/\d{2}$#', $changes['expiry'] ?? ''))) {
-                throw new CardOrderException('Enter the last 4 digits and the expiry (MM/YY).');
-            }
 
             if (! empty($data['user_message'])) {
                 $changes['user_message'] = $data['user_message'];
             }
 
             $order->update($changes);
+
+            // the card number is issued on approval (or on activation for orders approved before numbers existed)
+            if (in_array($to, [CardOrderStatus::APPROVED, CardOrderStatus::ACTIVE])) {
+                app(CardNumberService::class)->assign($order);
+            }
 
             return $order;
         });

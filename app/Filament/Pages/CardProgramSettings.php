@@ -2,12 +2,14 @@
 
 namespace App\Filament\Pages;
 
+use App\Enums\CardNetwork;
 use App\Models\CustomSetting;
 use App\Services\Card\CardProgram;
 use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Radio;
+use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
@@ -50,6 +52,14 @@ class CardProgramSettings extends Page
             'allowed_balances' => array_map(fn ($asset) => $asset->value, CardProgram::allowedBalances()),
             'cancel_until' => CardProgram::cancelUntil(),
             'notice' => CardProgram::notice(),
+            'topup_enabled' => CardProgram::topUpEnabled(),
+            'topup_min' => CardProgram::topUpMin(),
+            'topup_max' => CardProgram::topUpMax(),
+            'topup_fee_percent' => CardProgram::topUpFeePercent(),
+            'max_card_balance' => CardProgram::maxCardBalance(),
+            'withdraw_enabled' => CardProgram::withdrawEnabled(),
+            'prefix_visa' => CardProgram::numberPrefix(CardNetwork::VISA),
+            'prefix_mastercard' => CardProgram::numberPrefix(CardNetwork::MASTERCARD),
         ]);
     }
 
@@ -102,6 +112,40 @@ class CardProgramSettings extends Page
                             ->required(),
                     ]),
 
+                Section::make('Card balance')
+                    ->description('Active cards hold their own balance. Customers top up from the balances allowed above and can move money back to their main balance.')
+                    ->icon('heroicon-o-wallet')
+                    ->columns(2)
+                    ->schema([
+                        Toggle::make('topup_enabled')->label('Allow top-ups'),
+                        Toggle::make('withdraw_enabled')->label('Allow moving money back to the wallet'),
+                        TextInput::make('topup_min')->label('Minimum top-up')->numeric()->minValue(0)->prefix('$')->required(),
+                        TextInput::make('topup_max')->label('Maximum per top-up')->numeric()->minValue(0)->prefix('$')->helperText('0 = no maximum.')->required(),
+                        TextInput::make('topup_fee_percent')->label('Top-up fee')->numeric()->minValue(0)->maxValue(100)->suffix('%')->helperText('Charged on top of the amount. 0 = free.')->required(),
+                        TextInput::make('max_card_balance')->label('Most a card can hold')->numeric()->minValue(0)->prefix('$')->helperText('0 = no limit.')->required(),
+                    ]),
+
+                Section::make('Card numbers')
+                    ->description('First 6 digits of new card numbers. Must start with 9, so numbers never clash with real Visa or Mastercard ranges. Only cards approved after a change get the new prefix.')
+                    ->icon('heroicon-o-hashtag')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('prefix_visa')
+                            ->label('Invora Visa prefix')
+                            ->required()
+                            ->length(6)
+                            ->regex('/^9\d{5}$/')
+                            ->validationMessages(['regex' => 'Use 6 digits starting with 9.'])
+                            ->placeholder('904170'),
+                        TextInput::make('prefix_mastercard')
+                            ->label('Invora Mastercard prefix')
+                            ->required()
+                            ->length(6)
+                            ->regex('/^9\d{5}$/')
+                            ->validationMessages(['regex' => 'Use 6 digits starting with 9.'])
+                            ->placeholder('904170'),
+                    ]),
+
                 Section::make('Notice')
                     ->description('Shown at the top of the Cards page. Leave empty to hide it.')
                     ->icon('heroicon-o-megaphone')
@@ -140,6 +184,14 @@ class CardProgramSettings extends Page
         CustomSetting::set('cards.allowed_balances', implode(',', $data['allowed_balances']));
         CustomSetting::set('cards.cancel_until', $data['cancel_until']);
         CustomSetting::set('cards.notice', (string) ($data['notice'] ?? ''));
+        CustomSetting::set('cards.topup_enabled', $data['topup_enabled'] ? '1' : '0');
+        CustomSetting::set('cards.withdraw_enabled', $data['withdraw_enabled'] ? '1' : '0');
+        CustomSetting::set('cards.topup_min', (string) $data['topup_min']);
+        CustomSetting::set('cards.topup_max', (string) $data['topup_max']);
+        CustomSetting::set('cards.topup_fee_percent', (string) $data['topup_fee_percent']);
+        CustomSetting::set('cards.max_card_balance', (string) $data['max_card_balance']);
+        CustomSetting::set('cards.prefix_visa', $data['prefix_visa']);
+        CustomSetting::set('cards.prefix_mastercard', $data['prefix_mastercard']);
 
         Notification::make()->title('Card program saved')->success()->send();
     }

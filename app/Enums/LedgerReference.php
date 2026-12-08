@@ -26,4 +26,6 @@ enum LedgerReference: string
     case MATCHING_BONUS_REMOVED = 'matching_bonus_removed';
     case CARD_PREORDER = 'card_preorder';
     case CARD_PREORDER_REFUND = 'card_preorder_refund';
+    case CARD_TOPUP = 'card_topup';
+    case CARD_WITHDRAWAL = 'card_withdrawal';
 }

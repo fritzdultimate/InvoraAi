@@ -55,8 +55,15 @@ class CardOrderInfolist
                     ->columnSpan(1)
                     ->visible(fn (CardOrder $record) => $record->last_four !== null)
                     ->schema([
-                        TextEntry::make('last_four')->label('Number')->formatStateUsing(fn ($state) => '•••• '.$state)->fontFamily('mono'),
+                        TextEntry::make('last_four')->label('Number')->formatStateUsing(fn ($state, CardOrder $record) => $record->maskedNumber())->fontFamily('mono'),
                         TextEntry::make('expiry'),
+                        TextEntry::make('balance')->label('Card balance')->money('USD'),
+                        TextEntry::make('frozen_at')
+                            ->label('Frozen')
+                            ->visible(fn (CardOrder $record) => $record->isFrozen())
+                            ->dateTime()
+                            ->color('warning')
+                            ->helperText(fn (CardOrder $record) => $record->frozen_reason),
                     ]),
 
                 Section::make('Timeline')

@@ -32,6 +32,7 @@ beforeEach(function () {
         'database/migrations/2026_03_27_212334_add_seen_at_to_notifications.php',
         'database/migrations/2026_03_08_132738_create_kyc_verifications_table.php',
         'database/migrations/2026_10_19_100000_create_card_tables.php',
+        'database/migrations/2026_12_08_150000_add_card_wallet.php',
     ]]);
 
     Mail::fake();
@@ -231,14 +232,11 @@ it('moves a physical card through every step in order', function () {
     $order = $this->service->advance($order, CardOrderStatus::PROCESSING);
     $order = $this->service->advance($order, CardOrderStatus::SHIPPED, ['courier' => 'DHL', 'tracking_number' => 'JD0001']);
 
-    expect(fn () => $this->service->advance($order, CardOrderStatus::ACTIVE, ['last_four' => '12', 'expiry' => '13/30']))
-        ->toThrow(CardOrderException::class, 'last 4');
-
-    $order = $this->service->advance($order, CardOrderStatus::ACTIVE, ['last_four' => '4821', 'expiry' => '09/30']);
+    $order = $this->service->advance($order, CardOrderStatus::ACTIVE);
 
     expect($order->status)->toBe(CardOrderStatus::ACTIVE)
         ->and($order->tracking_number)->toBe('JD0001')
-        ->and($order->last_four)->toBe('4821')
+        ->and($order->last_four)->toBe(substr($order->card_number, -4))
         ->and($order->shipped_at)->not->toBeNull();
 
     expect(fn () => $this->service->reject($order, 'too late'))->toThrow(CardOrderException::class);
@@ -358,7 +356,7 @@ describe('admin panel', function () {
             ->callTableAction('to_approved', $order, ['user_message' => 'Welcome aboard'])
             ->callTableAction('to_processing', $order)
             ->callTableAction('ship', $order, ['courier' => 'DHL', 'tracking_number' => 'JD0001'])
-            ->callTableAction('activate', $order, ['last_four' => '4821', 'expiry' => '09/30']);
+            ->callTableAction('activate', $order);
 
         expect($order->fresh()->status)->toBe(CardOrderStatus::ACTIVE);
     });
@@ -389,4 +387,110 @@ describe('admin panel', function () {
             ->and(\App\Services\Card\CardProgram::cancelUntil())->toBe('approved')
             ->and(\App\Services\Card\CardProgram::allowedBalances())->toBe([LedgerAsset::DEPOSIT]);
     });
+});
+
+it('issues a unique Invora card number on approval', function () {
+    $order = $this->service->placeOrder(cardUser(), $this->visa, LedgerAsset::MAIN, address());
+
+    $order = $this->service->advance($order, CardOrderStatus::APPROVED)->fresh();
+    $numbers = app(\App\Services\Card\CardNumberService::class);
+
+    expect($order->card_number)->toStartWith(\App\Services\Card\CardNumberService::PREFIX)
+        ->and($numbers->isValid($order->card_number))->toBeTrue()
+        ->and($order->last_four)->toBe(substr($order->card_number, -4))
+        ->and($order->cvv)->toMatch('/^\d{3}$/')
+        ->and($order->expiry)->toBe(now()->addYears(4)->format('m/y'))
+        ->and($order->getRawOriginal('card_number'))->not->toBe($order->card_number)
+        ->and($order->toArray())->not->toHaveKey('card_number');
+});
+
+function activeCard($test, float $main = 1000): CardOrder
+{
+    $order = $test->service->placeOrder(cardUser($main), $test->virtual, LedgerAsset::MAIN, ['name_on_card' => 'Ada Obi']);
+
+    foreach ([CardOrderStatus::APPROVED, CardOrderStatus::PROCESSING, CardOrderStatus::ACTIVE] as $step) {
+        $order = $test->service->advance($order, $step);
+    }
+
+    return $order->fresh();
+}
+
+it('tops up the card from the wallet with a fee', function () {
+    CustomSetting::set('cards.topup_fee_percent', '2');
+    $card = activeCard($this, 1000);
+    $user = $card->user;
+
+    $txn = app(\App\Services\Card\CardWalletService::class)->topUp($card, $user, 100, LedgerAsset::MAIN);
+
+    expect((float) $card->fresh()->balance)->toBe(100.0)
+        ->and((float) $txn->fee)->toBe(2.0)
+        ->and(mainBalance($user))->toBe(1000.0 - 500 - 102);
+});
+
+it('enforces top-up limits', function () {
+    CustomSetting::set('cards.topup_min', '20');
+    CustomSetting::set('cards.max_card_balance', '50');
+    $card = activeCard($this, 1000);
+    $wallet = app(\App\Services\Card\CardWalletService::class);
+
+    expect(fn () => $wallet->topUp($card, $card->user, 10, LedgerAsset::MAIN))->toThrow(CardOrderException::class, 'minimum')
+        ->and(fn () => $wallet->topUp($card, $card->user, 60, LedgerAsset::MAIN))->toThrow(CardOrderException::class, 'at most')
+        ->and(fn () => $wallet->topUp($card, $card->user, 2000, LedgerAsset::MAIN))->toThrow(CardOrderException::class);
+});
+
+it('moves card money back to the main balance', function () {
+    $card = activeCard($this, 1000);
+    $wallet = app(\App\Services\Card\CardWalletService::class);
+    $wallet->topUp($card, $card->user, 200, LedgerAsset::MAIN);
+
+    $wallet->withdraw($card, $card->user, 150);
+
+    expect((float) $card->fresh()->balance)->toBe(50.0)
+        ->and(mainBalance($card->user))->toBe(1000.0 - 500 - 200 + 150)
+        ->and($card->transactions()->count())->toBe(2)
+        ->and(fn () => $wallet->withdraw($card, $card->user, 60))->toThrow(CardOrderException::class);
+});
+
+it('blocks money movement on frozen or inactive cards', function () {
+    $wallet = app(\App\Services\Card\CardWalletService::class);
+    $pending = $this->service->placeOrder(cardUser(), $this->visa, LedgerAsset::MAIN, address());
+
+    expect(fn () => $wallet->topUp($pending, $pending->user, 50, LedgerAsset::MAIN))->toThrow(CardOrderException::class, 'not active');
+
+    $card = activeCard($this, 1000);
+    $wallet->freeze($card, 'Checking activity');
+
+    expect(fn () => $wallet->topUp($card, $card->user, 50, LedgerAsset::MAIN))->toThrow(CardOrderException::class, 'frozen');
+
+    $wallet->unfreeze($card->fresh());
+    $wallet->topUp($card, $card->user, 50, LedgerAsset::MAIN);
+
+    expect((float) $card->fresh()->balance)->toBe(50.0);
+});
+
+it('lets an admin credit and debit the card', function () {
+    $card = activeCard($this, 1000);
+    $admin = cardUser(0);
+    $wallet = app(\App\Services\Card\CardWalletService::class);
+
+    $wallet->adjust($card, 'credit', 80, 'Goodwill credit', $admin);
+    $wallet->adjust($card, 'debit', 30, 'Correction', $admin);
+
+    expect((float) $card->fresh()->balance)->toBe(50.0)
+        ->and(fn () => $wallet->adjust($card, 'debit', 100, 'Too much', $admin))->toThrow(CardOrderException::class);
+});
+
+it('uses the prefix the admin set for the card network', function () {
+    CustomSetting::set('cards.prefix_visa', '912345');
+    CustomSetting::set('cards.prefix_mastercard', '987654');
+
+    $visa = $this->service->advance($this->service->placeOrder(cardUser(), $this->visa, LedgerAsset::MAIN, address()), CardOrderStatus::APPROVED);
+    $master = $this->service->advance($this->service->placeOrder(cardUser(), $this->virtual, LedgerAsset::MAIN, ['name_on_card' => 'Ada Obi']), CardOrderStatus::APPROVED);
+
+    expect($visa->fresh()->card_number)->toStartWith('912345')
+        ->and($master->fresh()->card_number)->toStartWith('987654');
+
+    // a real Visa range is ignored and falls back to the default
+    CustomSetting::set('cards.prefix_visa', '411111');
+    expect(\App\Services\Card\CardProgram::numberPrefix(\App\Enums\CardNetwork::VISA))->toBe('904170');
 });

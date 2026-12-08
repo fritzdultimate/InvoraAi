@@ -7,6 +7,7 @@ use App\Enums\CardNetwork;
 use App\Enums\CardOrderStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class CardOrder extends Model
@@ -17,8 +18,10 @@ class CardOrder extends Model
         'address_line2', 'city', 'state', 'postal_code', 'country', 'courier', 'tracking_number',
         'tracking_url', 'last_four', 'expiry', 'user_message', 'admin_note', 'debit_ledger_id',
         'refund_ledger_id', 'approved_at', 'processing_at', 'shipped_at', 'activated_at', 'cancelled_at',
-        'rejected_at', 'refunded_at',
+        'rejected_at', 'refunded_at', 'card_number', 'card_number_hash', 'cvv', 'balance', 'frozen_at', 'frozen_reason',
     ];
+
+    protected $hidden = ['card_number', 'card_number_hash', 'cvv'];
 
     protected $casts = [
         'network' => CardNetwork::class,
@@ -33,6 +36,10 @@ class CardOrder extends Model
         'cancelled_at' => 'datetime',
         'rejected_at' => 'datetime',
         'refunded_at' => 'datetime',
+        'card_number' => 'encrypted',
+        'cvv' => 'encrypted',
+        'balance' => 'decimal:2',
+        'frozen_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -43,6 +50,37 @@ class CardOrder extends Model
     public function product(): BelongsTo
     {
         return $this->belongsTo(CardProduct::class, 'card_product_id');
+    }
+
+    public function transactions(): HasMany
+    {
+        return $this->hasMany(CardTransaction::class);
+    }
+
+    public function hasNumber(): bool
+    {
+        return $this->card_number_hash !== null;
+    }
+
+    public function isFrozen(): bool
+    {
+        return $this->frozen_at !== null;
+    }
+
+    // active and not frozen: money can move in and out
+    public function isUsable(): bool
+    {
+        return $this->status === CardOrderStatus::ACTIVE && ! $this->isFrozen();
+    }
+
+    public function maskedNumber(): string
+    {
+        return $this->last_four ? '•••• •••• •••• '.$this->last_four : '—';
+    }
+
+    public function formattedNumber(): string
+    {
+        return trim(chunk_split((string) $this->card_number, 4, ' '));
     }
 
     public static function newReference(): string

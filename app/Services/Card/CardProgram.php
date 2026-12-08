@@ -2,6 +2,7 @@
 
 namespace App\Services\Card;
 
+use App\Enums\CardNetwork;
 use App\Enums\LedgerAsset;
 use App\Models\CustomSetting;
 
@@ -19,6 +20,14 @@ class CardProgram
         'cards.allowed_balances' => 'main,deposit',
         'cards.cancel_until' => 'pending',
         'cards.notice' => '',
+        'cards.topup_enabled' => '1',
+        'cards.topup_min' => '10',
+        'cards.topup_max' => '0',
+        'cards.topup_fee_percent' => '0',
+        'cards.max_card_balance' => '0',
+        'cards.withdraw_enabled' => '1',
+        'cards.prefix_visa' => '904170',
+        'cards.prefix_mastercard' => '904170',
     ];
 
     public static function get(string $key): string
@@ -67,5 +76,45 @@ class CardProgram
     public static function notice(): string
     {
         return self::get('cards.notice');
+    }
+
+    public static function topUpEnabled(): bool
+    {
+        return self::get('cards.topup_enabled') === '1';
+    }
+
+    public static function topUpMin(): float
+    {
+        return (float) self::get('cards.topup_min');
+    }
+
+    // 0 = no maximum
+    public static function topUpMax(): float
+    {
+        return (float) self::get('cards.topup_max');
+    }
+
+    public static function topUpFeePercent(): float
+    {
+        return (float) self::get('cards.topup_fee_percent');
+    }
+
+    // 0 = no limit on how much a card can hold
+    public static function maxCardBalance(): float
+    {
+        return (float) self::get('cards.max_card_balance');
+    }
+
+    public static function withdrawEnabled(): bool
+    {
+        return self::get('cards.withdraw_enabled') === '1';
+    }
+
+    // first 6 digits of new card numbers for this network
+    public static function numberPrefix(CardNetwork $network): string
+    {
+        $prefix = self::get('cards.prefix_'.$network->value);
+
+        return preg_match('/^9\d{5}$/', $prefix) ? $prefix : CardNumberService::PREFIX;
     }
 }

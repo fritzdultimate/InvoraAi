@@ -400,6 +400,32 @@
 .ic-timeline li:not(.is-done) p { color: var(--ic-muted); font-weight: 500; }
 .ic-timeline small { font-size: 12px; color: var(--ic-muted); }
 
+/* ---------- card balance ---------- */
+.ic-balance { background: linear-gradient(160deg, rgba(99, 102, 241, .12), rgba(255, 255, 255, .02)); border-color: rgba(129, 140, 248, .25); }
+.ic-balance__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ic-balance__head small { color: var(--ic-muted); font-size: 12.5px; }
+.ic-balance__amount { font-size: 30px; font-weight: 800; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.ic-balance__icon { font-size: 40px; color: var(--ic-accent-2); }
+.ic-balance__body { display: grid; gap: 14px; }
+.ic-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px solid var(--ic-line); }
+.ic-seg button { min-height: 36px; border-radius: 9px; border: 0; background: transparent; color: var(--ic-muted); font-weight: 600; font-size: 13.5px; cursor: pointer; }
+.ic-seg button.is-on { background: var(--ic-accent); color: #fff; }
+.ic-input-row { display: flex; gap: 8px; align-items: center; }
+.ic-input-row .ic-input { flex: 1; }
+.ic-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ic-small { font-size: 12px; }
+.ic-txns { display: grid; }
+.ic-txns li { display: flex; align-items: center; gap: 12px; padding: 12px 0; }
+.ic-txns li + li { border-top: 1px solid var(--ic-line); }
+.ic-txns__icon { display: grid; place-items: center; width: 36px; height: 36px; flex-shrink: 0; border-radius: 10px; background: rgba(255, 255, 255, .05); color: var(--ic-muted); font-size: 18px; }
+.ic-txns__icon.is-in { background: rgba(34, 197, 94, .12); color: var(--ic-good); }
+.ic-txns__body { flex: 1; min-width: 0; }
+.ic-txns__body p { font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ic-txns small { font-size: 12px; color: var(--ic-muted); }
+.ic-txns__amount { text-align: right; font-variant-numeric: tabular-nums; }
+.ic-txns__amount p { font-weight: 700; font-size: 14px; }
+.ic-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 /* ---------- larger screens ---------- */
 @media (min-width: 640px) {
     .ic-hero { padding: 40px 34px 20px; }
