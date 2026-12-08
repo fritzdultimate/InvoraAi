@@ -14,6 +14,7 @@ class RoiPromo extends Model {
         'multiplier',
         'boost_duration',
         'boost_days',
+        'all_bots',
         'bot_ids',
         'audience',
         'require_kyc',
@@ -39,6 +40,7 @@ class RoiPromo extends Model {
         'starts_at' => 'datetime',
         'ends_at' => 'datetime',
         'multiplier' => 'decimal:2',
+        'all_bots' => 'boolean',
         'bot_ids' => 'array',
         'require_kyc' => 'boolean',
         'require_new_license' => 'boolean',
@@ -78,14 +80,20 @@ class RoiPromo extends Model {
     }
 
     public function bots() {
+        if ($this->all_bots) return Bot::orderBy('price')->get();
+
         return Bot::whereIn('id', $this->bot_ids ?? [])->get();
     }
 
     public function appliesToBot(int $botId): bool {
+        if ($this->all_bots) return true;
+
         return in_array($botId, array_map('intval', $this->bot_ids ?? []), true);
     }
 
     public function botNames(): string {
+        if ($this->all_bots) return 'All bots';
+
         $names = $this->bots()->pluck('name');
 
         if ($names->count() <= 1) {

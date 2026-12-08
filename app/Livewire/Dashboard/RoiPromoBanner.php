@@ -51,7 +51,7 @@ class RoiPromoBanner extends Component
 
         // send people with a matching license straight to deploy, everyone else to buy one
         $hasLicense = BotLicense::where('user_id', auth()->id())
-            ->whereIn('bot_id', $promo->bot_ids ?? [])
+            ->when(! $promo->all_bots, fn ($q) => $q->whereIn('bot_id', $promo->bot_ids ?? []))
             ->where('expires_at', '>', now())
             ->exists();
 

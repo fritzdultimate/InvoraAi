@@ -12,6 +12,7 @@ use App\Models\CustomSetting;
 use App\Models\Deposit;
 use App\Models\User;
 use App\Models\WalletLedger;
+use App\Services\Bonus\MatchingBonus;
 use App\Services\Wallet\WalletService;
 use Filament\Support\Exceptions\Halt;
 use Illuminate\Support\Facades\DB;
@@ -138,7 +139,7 @@ class DepositService {
         }
 
         $bonus = self::depositBonus($deposit);
-        self::matchingDepositBonus($deposit);
+        self::matchingDepositBonus($deposit, $isPartial);
 
 
         if(!$deposit->or) {
@@ -208,9 +209,9 @@ class DepositService {
         return 0.0;
     }
 
-    public static function matchingDepositBonus($deposit) {
-        $matchingEnable = (boolean) CustomSetting::get('enabled_matching_bonus', false);
-        if (!$matchingEnable) return;
+    public static function matchingDepositBonus($deposit, bool $isPartial = false) {
+        $settings = MatchingBonus::settings();
+        if (MatchingBonus::skipReason($deposit, $settings, $isPartial) !== null) return;
 
         // idempotency guard in case this runs twice for the same deposit
         $alreadyMatched = WalletLedger::where('reference_type', LedgerReference::MATCHINGDEPOSITBONUS)
@@ -218,27 +219,36 @@ class DepositService {
             ->exists();
         if ($alreadyMatched) return;
 
-        $pct = $deposit->actually_paid > 500 ? 100 : 50;
+        $pct = MatchingBonus::percentFor((float) $deposit->actually_paid, $settings['tiers']);
+        if ($pct <= 0) return;
 
         $bonus = (float) bcmul((string) $deposit->actually_paid, bcdiv((string) $pct, '100', 8), 8);
+
+        if ($settings['max_bonus'] > 0 && $bonus > $settings['max_bonus']) {
+            $bonus = $settings['max_bonus'];
+        }
+
         if ($bonus <= 0) return;
+
+        $pctLabel = rtrim(rtrim(number_format($pct, 2), '0'), '.');
 
         WalletService::credit(
             $deposit->user,
             $bonus,
             LedgerReference::MATCHINGDEPOSITBONUS,
             $deposit->id,
-            "matching deposit bonus ({$pct}%)",
+            "matching deposit bonus ({$pctLabel}%)",
             LedgerAsset::DEPOSITBONUSBALANCE
         );
 
         NotificationService::createForUser($deposit->user, [
             'title' => 'Matching Deposit Bonus Received 🎉',
-            'message' => "You received a {$pct}% matching bonus on your deposit!",
+            'message' => "You received a {$pctLabel}% matching bonus on your deposit!",
         ]);
 
         return $bonus;
     }
+
     public static function depositBonus($deposit) {
         $hasReceivedBonus = WalletLedger::where('user_id', $deposit->user_id)
             ->where('reference_type', LedgerReference::DEPOSITBONUS)

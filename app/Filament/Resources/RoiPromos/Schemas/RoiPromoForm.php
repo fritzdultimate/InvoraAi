@@ -32,10 +32,16 @@ class RoiPromoForm
                             ->maxLength(80)
                             ->placeholder('Genius Double Up'),
 
+                        Toggle::make('all_bots')
+                            ->label('Boost all bots')
+                            ->helperText('On: every bot is in the promo, including bots added later.')
+                            ->live(),
+
                         Select::make('bot_ids')
                             ->label('Bots in the promo')
                             ->multiple()
-                            ->required()
+                            ->required(fn (Get $get) => ! $get('all_bots'))
+                            ->visible(fn (Get $get) => ! $get('all_bots'))
                             ->options(fn () => Bot::orderBy('price')->pluck('name', 'id'))
                             ->live(),
 
@@ -239,6 +245,7 @@ class RoiPromoForm
     {
         return new RoiPromo([
             'multiplier' => $get('multiplier') ?: 2,
+            'all_bots' => (bool) $get('all_bots'),
             'bot_ids' => $get('bot_ids') ?: [],
             'boost_duration' => $get('boost_duration') ?: 'full',
             'boost_days' => $get('boost_days'),
