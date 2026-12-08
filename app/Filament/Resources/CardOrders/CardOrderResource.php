@@ -10,6 +10,8 @@ use App\Filament\Resources\CardOrders\Schemas\CardOrderInfolist;
 use App\Filament\Resources\CardOrders\Tables\CardOrdersTable;
 use App\Models\CardOrder;
 use BackedEnum;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\SoftDeletingScope;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
@@ -42,6 +44,12 @@ class CardOrderResource extends Resource
         return [
             TransactionsRelationManager::class,
         ];
+    }
+
+    // lets the view page open cards that are in the trash
+    public static function getRecordRouteBindingEloquentQuery(): Builder
+    {
+        return parent::getRecordRouteBindingEloquentQuery()->withoutGlobalScopes([SoftDeletingScope::class]);
     }
 
     public static function canCreate(): bool

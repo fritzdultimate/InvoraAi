@@ -33,6 +33,7 @@ beforeEach(function () {
         'database/migrations/2026_03_08_132738_create_kyc_verifications_table.php',
         'database/migrations/2026_10_19_100000_create_card_tables.php',
         'database/migrations/2026_12_08_150000_add_card_wallet.php',
+        'database/migrations/2026_12_08_160000_add_soft_deletes_to_card_orders.php',
     ]]);
 
     Mail::fake();
@@ -493,4 +494,37 @@ it('uses the prefix the admin set for the card network', function () {
     // a real Visa range is ignored and falls back to the default
     CustomSetting::set('cards.prefix_visa', '411111');
     expect(\App\Services\Card\CardProgram::numberPrefix(\App\Enums\CardNetwork::VISA))->toBe('904170');
+});
+
+it('deletes, recovers and permanently deletes a card', function () {
+    $card = activeCard($this, 1000);
+    $user = $card->user;
+    app(\App\Services\Card\CardWalletService::class)->topUp($card, $user, 100, LedgerAsset::MAIN);
+
+    $this->service->delete($card->fresh(), returnBalance: true, refundFee: false);
+
+    expect(CardOrder::find($card->id))->toBeNull()
+        ->and(CardOrder::withTrashed()->find($card->id)->trashed())->toBeTrue()
+        ->and((float) CardOrder::withTrashed()->find($card->id)->balance)->toBe(0.0)
+        ->and(mainBalance($user))->toBe(1000.0 - 500);
+
+    $this->service->restore(CardOrder::withTrashed()->find($card->id));
+    expect(CardOrder::find($card->id))->not->toBeNull();
+
+    $card = CardOrder::find($card->id);
+    $card->delete();
+    $this->service->forceDelete($card);
+
+    expect(CardOrder::withTrashed()->find($card->id))->toBeNull()
+        ->and(\App\Models\CardTransaction::where('card_order_id', $card->id)->count())->toBe(0);
+});
+
+it('can refund the pre-order fee when deleting an open order', function () {
+    $user = cardUser(1000);
+    $order = $this->service->placeOrder($user, $this->visa, LedgerAsset::MAIN, address());
+
+    $this->service->delete($order, returnBalance: false, refundFee: true);
+
+    expect(mainBalance($user))->toBe(1000.0)
+        ->and(CardOrder::withTrashed()->find($order->id)->refunded_at)->not->toBeNull();
 });

@@ -233,6 +233,59 @@ class CardOrderService
         return $position === false ? null : ($journey[$position + 1] ?? null);
     }
 
+    /**
+     * Admin delete (moves the card to the trash, can be restored).
+     * Optionally returns the card balance and the pre-order fee to the customer first.
+     */
+    public function delete(CardOrder $order, bool $returnBalance, bool $refundFee, ?string $message = null): void
+    {
+        DB::transaction(function () use ($order, $returnBalance, $refundFee) {
+            $order = CardOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($returnBalance && (float) $order->balance > 0) {
+                app(CardWalletService::class)->returnBalance($order, "Card {$order->reference} closed, balance returned");
+            }
+
+            if ($refundFee && ! $order->refunded_at && $order->status !== CardOrderStatus::ACTIVE) {
+                $ledger = WalletService::credit(
+                    $order->user,
+                    (float) $order->fee,
+                    LedgerReference::CARD_PREORDER_REFUND,
+                    $order->id,
+                    "Card pre-order refund {$order->reference}",
+                    LedgerAsset::from($order->paid_from)
+                );
+
+                $order->update(['refunded_at' => now(), 'refund_ledger_id' => $ledger->id]);
+            }
+
+            $order->delete();
+        });
+
+        if ($message) {
+            try {
+                NotificationService::createForUser($order->user, [
+                    'title' => 'Card removed',
+                    'message' => $message,
+                    'meta' => ['url' => route('cards')],
+                ]);
+            } catch (\Throwable $e) {
+                Log::warning('Card removed notification failed', ['order' => $order->reference, 'error' => $e->getMessage()]);
+            }
+        }
+    }
+
+    public function restore(CardOrder $order): void
+    {
+        $order->restore();
+    }
+
+    // gone for good, along with its card history; wallet ledger entries stay
+    public function forceDelete(CardOrder $order): void
+    {
+        $order->forceDelete();
+    }
+
     protected function closeAndRefund(CardOrder $order, CardOrderStatus $status, string $message): CardOrder
     {
         $order = DB::transaction(function () use ($order, $status, $message) {

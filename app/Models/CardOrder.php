@@ -8,10 +8,13 @@ use App\Enums\CardOrderStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
 class CardOrder extends Model
 {
+    use SoftDeletes;
+
     protected $fillable = [
         'reference', 'user_id', 'card_product_id', 'card_name', 'network', 'form', 'design', 'fee',
         'spending_limit', 'limit_period', 'paid_from', 'status', 'name_on_card', 'phone', 'address_line1',
@@ -40,6 +43,7 @@ class CardOrder extends Model
         'cvv' => 'encrypted',
         'balance' => 'decimal:2',
         'frozen_at' => 'datetime',
+        'deleted_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

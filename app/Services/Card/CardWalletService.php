@@ -129,6 +129,18 @@ class CardWalletService
         });
     }
 
+    // empties the card into the main balance, no matter the card status (used when a card is deleted)
+    public function returnBalance(CardOrder $card, string $description): ?CardTransaction
+    {
+        $amount = round((float) $card->balance, 2);
+
+        if ($amount <= 0) return null;
+
+        $ledger = WalletService::credit($card->user, $amount, LedgerReference::CARD_WITHDRAWAL, $card->id, $description, LedgerAsset::MAIN);
+
+        return $this->record($card, 'withdrawal', -$amount, 0, 'Returned to main balance (card closed)', LedgerAsset::MAIN->value, $ledger->id);
+    }
+
     public function freeze(CardOrder $card, ?string $reason): void
     {
         $card->update(['frozen_at' => now(), 'frozen_reason' => $reason]);

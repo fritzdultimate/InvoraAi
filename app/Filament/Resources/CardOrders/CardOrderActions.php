@@ -11,6 +11,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 
 /**
@@ -20,6 +21,81 @@ use Filament\Notifications\Notification;
 class CardOrderActions
 {
     public static function all(): array
+    {
+        // workflow buttons are hidden while the card is in the trash
+        $workflow = array_map(
+            fn (Action $action) => $action->hidden(fn (CardOrder $record) => $record->trashed()),
+            self::workflow()
+        );
+
+        return [...$workflow, ...self::trash()];
+    }
+
+    public static function trash(): array
+    {
+        return [
+            Action::make('delete_card')
+                ->label('Delete')
+                ->icon('heroicon-o-trash')
+                ->color('danger')
+                ->hidden(fn (CardOrder $record) => $record->trashed())
+                ->requiresConfirmation()
+                ->modalHeading(fn (CardOrder $record) => "Delete {$record->reference}?")
+                ->modalDescription('The card moves to the trash and disappears for the customer. You can recover it later.')
+                ->schema([
+                    Toggle::make('return_balance')
+                        ->label(fn (CardOrder $record) => 'Return the card balance ($'.number_format($record->balance, 2).') to the customer\'s main balance')
+                        ->default(true)
+                        ->visible(fn (CardOrder $record) => (float) $record->balance > 0),
+                    Toggle::make('refund_fee')
+                        ->label(fn (CardOrder $record) => 'Refund the pre-order fee ($'.number_format($record->fee, 2).')')
+                        ->default(false)
+                        ->visible(fn (CardOrder $record) => ! $record->refunded_at && $record->status !== CardOrderStatus::ACTIVE),
+                    Textarea::make('message')->label('Message to customer (optional)')->rows(2),
+                ])
+                ->action(function (array $data, CardOrder $record) {
+                    self::run(fn () => app(CardOrderService::class)->delete(
+                        $record,
+                        (bool) ($data['return_balance'] ?? false),
+                        (bool) ($data['refund_fee'] ?? false),
+                        $data['message'] ?? null,
+                    ), 'Card moved to trash');
+
+                    $record->refresh();
+                }),
+
+            Action::make('restore_card')
+                ->label('Recover')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('success')
+                ->visible(fn (CardOrder $record) => $record->trashed())
+                ->requiresConfirmation()
+                ->modalDescription('The card comes back exactly as it was. Money already returned or refunded stays with the customer.')
+                ->action(function (CardOrder $record) {
+                    app(CardOrderService::class)->restore($record);
+                    Notification::make()->title('Card recovered')->success()->send();
+                }),
+
+            Action::make('force_delete_card')
+                ->label('Delete permanently')
+                ->icon('heroicon-o-x-mark')
+                ->color('danger')
+                ->visible(fn (CardOrder $record) => $record->trashed())
+                ->requiresConfirmation()
+                ->modalHeading(fn (CardOrder $record) => "Permanently delete {$record->reference}?")
+                ->modalDescription(fn (CardOrder $record) => 'The card and its card history are erased and cannot be recovered.'
+                    .((float) $record->balance > 0 ? ' It still holds $'.number_format($record->balance, 2).', which will be lost.' : '')
+                    .' Wallet ledger entries are kept.')
+                ->successRedirectUrl(fn () => CardOrderResource::getUrl('index'))
+                ->action(function (CardOrder $record, Action $action) {
+                    app(CardOrderService::class)->forceDelete($record);
+                    Notification::make()->title('Card permanently deleted')->success()->send();
+                    $action->success();
+                }),
+        ];
+    }
+
+    protected static function workflow(): array
     {
         return [
             self::step(CardOrderStatus::APPROVED, 'Approve', 'heroicon-o-check-badge', 'success'),
