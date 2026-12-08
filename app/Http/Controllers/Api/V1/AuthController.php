@@ -112,8 +112,10 @@ class AuthController extends Controller
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'min:8', 'confirmed'],
             'accept_terms' => ['accepted'],
-            'ref' => ['nullable', 'string', 'max:50'],
+            'ref' => [\App\Filament\Pages\RegistrationSettings::referralRequired() ? 'required' : 'nullable', 'string', 'max:50', 'exists:users,affiliate_code'],
         ], [
+            'ref.required' => 'A referral code is required to register.',
+            'ref.exists' => 'We could not find that referral code.',
             'email.unique' => 'This email is already registered.',
             'password.confirmed' => 'Passwords do not match.',
             'accept_terms.accepted' => 'You must accept the terms to continue.',

@@ -68,6 +68,18 @@
                                 @error('email') <small class="text-red-500 text-xs">{{ $message }}</small> @enderror
                             </div>
 
+                            <div
+                                class="elementor-field-type-text elementor-field-group elementor-column elementor-field-group-name elementor-col-100">
+                                <label for="ref" class="elementor-field-label">
+                                    Referral code{{ $referralRequired ? '' : ' (optional)' }}
+                                </label>
+                                <input id="ref" size="1" type="text"
+                                    class="elementor-field elementor-size-sm  elementor-field-textual"
+                                    placeholder="Referral code" autocomplete="off" wire:model.defer="ref">
+
+                                @error('ref') <small class="text-red-500 text-xs">{{ $message }}</small> @enderror
+                            </div>
+
 
                             <div 
                                 x-data="{ show: false }"

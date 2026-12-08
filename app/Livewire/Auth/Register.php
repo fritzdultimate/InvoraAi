@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Auth;
 
+use App\Filament\Pages\RegistrationSettings;
 use App\Mail\VerifyEmailMail;
 use App\Models\User;
 use App\Services\ReferralCreationService;
@@ -27,12 +28,15 @@ class  Register extends Component {
 
     public ?string $ref = null;
 
+    public bool $referralRequired = false;
+
     protected function rules() {
         return [
             'fullname' => ['required', 'string', 'max:255'],
             'email' => ['required', 'email', 'unique:users,email'],
             'password' => ['required', 'min:8', 'confirmed'],
             'accept_terms' => 'accepted',
+            'ref' => [RegistrationSettings::referralRequired() ? 'required' : 'nullable', 'string', 'exists:users,affiliate_code'],
         ];
     }
 
@@ -44,13 +48,18 @@ class  Register extends Component {
         'password.required' => 'Password is required.',
         'password.confirmed' => 'Passwords do not match.',
         'password.min' => 'Password must be at least 8 characters.',
+        'ref.required' => 'A referral code is required to register. Ask the person who invited you for theirs.',
+        'ref.exists' => 'We could not find that referral code.',
     ];
 
     public function mount() {
         $this->ref = request()->query('ref');
+        $this->referralRequired = RegistrationSettings::referralRequired();
     }
 
     public function register() {
+        $this->ref = filled($this->ref) ? strtoupper(trim($this->ref)) : null;
+
         // Validate input
         $credentials = $this->validate();
 
