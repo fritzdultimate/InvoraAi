@@ -4,7 +4,6 @@ namespace App\Filament\Resources\CardOrders\Tables;
 
 use App\Enums\CardNetwork;
 use App\Enums\CardOrderStatus;
-use App\Enums\LedgerAsset;
 use App\Filament\Resources\CardOrders\CardOrderActions;
 use App\Models\CardOrder;
 use App\Services\Card\CardOrderService;
@@ -47,8 +46,8 @@ class CardOrdersTable
                     ->sortable(),
 
                 TextColumn::make('paid_from')
-                    ->label('Paid from')
-                    ->formatStateUsing(fn ($state) => LedgerAsset::from($state)->label())
+                    ->label('Paid with')
+                    ->formatStateUsing(fn ($state, CardOrder $record) => $record->paidFromLabel())
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('status')

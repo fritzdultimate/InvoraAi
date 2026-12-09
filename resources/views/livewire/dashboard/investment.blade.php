@@ -235,12 +235,74 @@
 
                     {{-- Asset Selector --}}
                     <div class="asset-selector">
-                        <label>Select Asset</label>
+                        <label>Pay With</label>
                         <select class="input" wire:model.live="asset">
                             <option value="main">Main Balance - (${{ number_format(auth()->user()->main_balance) }})</option>
                             <option value="deposit">Deposit Balance - (${{ number_format($depositBalance) }})</option>
                         </select>
+                        @error('asset') <div class="error">{{ $message }}</div> @enderror
                     </div>
+
+                    @php $plan = $this->upgradePlan; @endphp
+
+                    @if ($plan)
+                        <div class="up-plan">
+                            <div class="up-plan-head">
+                                <strong>Running investments</strong>
+                                <span>{{ $plan['rows']->count() ? $plan['rows']->count() . ' moving to ' . $plan['bot']->name : 'None on this license' }}</span>
+                            </div>
+
+                            @if ($plan['rows']->isNotEmpty())
+                                <p class="up-plan-note">
+                                    Nothing is closed. Each position moves to {{ $plan['bot']->name }}, keeps its start and maturity date,
+                                    and earns at the new rate ({{ rtrim(rtrim(number_format($plan['bot']->daily_return_percent, 2), '0'), '.') }}% daily) from its next payout.
+                                </p>
+
+                                <ul class="up-plan-list">
+                                    @foreach ($plan['rows'] as $row)
+                                        @php $inv = $row['investment']; @endphp
+                                        <li>
+                                            <div>
+                                                <b>{{ $inv->code }}</b>
+                                                <small>${{ number_format($inv->amount, 2) }} · matures {{ $inv->matures_at->format('M d, Y') }}</small>
+                                            </div>
+                                            @if ($row['top_up'] > 0)
+                                                <span class="up-tag is-topup">+${{ number_format($row['top_up'], 2) }} top-up</span>
+                                            @else
+                                                <span class="up-tag">Moves as is</span>
+                                            @endif
+                                        </li>
+                                    @endforeach
+                                </ul>
+
+                                @if ($plan['top_up'] > 0)
+                                    <div class="up-callout">
+                                        <strong>Top-up needed to carry {{ $plan['rows']->where('top_up', '>', 0)->count() > 1 ? 'these positions' : 'this position' }} over</strong>
+                                        <span>
+                                            {{ $plan['bot']->name }} has a minimum of ${{ number_format($plan['bot']->min_amount, 2) }} per position.
+                                            The difference is added from your selected balance and locked with the investment until it matures.
+                                        </span>
+                                    </div>
+                                @endif
+                            @endif
+
+                            <dl class="up-sum">
+                                <div><dt>Upgrade fee</dt><dd>${{ number_format($plan['fee'], 2) }}</dd></div>
+                                @if ($plan['top_up'] > 0)
+                                    <div><dt>Investment top-ups</dt><dd>${{ number_format($plan['top_up'], 2) }}</dd></div>
+                                @endif
+                                <div class="is-total"><dt>Total</dt><dd>${{ number_format($plan['total'], 2) }}</dd></div>
+                            </dl>
+
+                            @if ($plan['short'] > 0)
+                                <div class="up-callout is-warn">
+                                    <strong>Your {{ $asset === 'deposit' ? 'deposit' : 'main' }} balance is ${{ number_format($plan['short'], 2) }} short</strong>
+                                    <span>Top up your balance first so your investments can move with the upgrade, or switch to another balance.</span>
+                                    <a href="{{ route('deposit') }}" class="up-link">Top up balance →</a>
+                                </div>
+                            @endif
+                        </div>
+                    @endif
                 @elseif($renewMode)
                     {{-- Asset Selector --}}
                     <div class="asset-selector">
@@ -324,6 +386,29 @@
         </div>
 
         <style>
+            .up-plan { display: grid; gap: 12px; margin: 4px 0 14px; padding: 14px; border-radius: 14px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); }
+            .up-plan-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+            .up-plan-head strong { font-size: 14px; }
+            .up-plan-head span, .up-plan-note { font-size: 12.5px; color: rgba(255,255,255,0.6); line-height: 1.5; }
+            .up-plan-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+            .up-plan-list li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(0,0,0,0.2); }
+            .up-plan-list b { display: block; font-size: 13px; font-family: ui-monospace, Menlo, monospace; }
+            .up-plan-list small { font-size: 12px; color: rgba(255,255,255,0.55); }
+            .up-tag { flex-shrink: 0; padding: 4px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; color: #86efac; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.3); }
+            .up-tag.is-topup { color: #fcd34d; background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.35); }
+            .up-callout { display: grid; gap: 4px; padding: 11px 13px; border-radius: 12px; background: rgba(99,102,241,0.08); border: 1px solid rgba(99,102,241,0.25); }
+            .up-callout strong { font-size: 13px; }
+            .up-callout span { font-size: 12.5px; color: rgba(255,255,255,0.65); line-height: 1.5; }
+            .up-callout.is-warn { background: rgba(239,68,68,0.08); border-color: rgba(239,68,68,0.3); }
+            .up-link { font-size: 13px; font-weight: 600; color: #a5b4fc; margin-top: 2px; }
+            .up-sum { display: grid; margin: 0; border-radius: 12px; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); }
+            .up-sum div { display: flex; justify-content: space-between; padding: 9px 12px; font-size: 13px; }
+            .up-sum div + div { border-top: 1px solid rgba(255,255,255,0.06); }
+            .up-sum dt { color: rgba(255,255,255,0.6); }
+            .up-sum dd { margin: 0; font-weight: 600; }
+            .up-sum .is-total { background: rgba(99,102,241,0.08); }
+            .up-sum .is-total dd { font-weight: 800; }
+
             .boost-hint {
                 display: flex; align-items: center; gap: 12px;
                 margin-bottom: 12px; padding: 11px 13px; border-radius: 12px;

@@ -26,7 +26,9 @@ class BotInvestment extends Model {
         'uuid',
         'code',
         'referral_eligible_amount',
-        'or'
+        'or',
+        'moved_from_bot_id',
+        'moved_at',
     ];
 
     protected $casts = [
@@ -42,6 +44,7 @@ class BotInvestment extends Model {
         'roi_boost_ends_at' => 'datetime',
         'roi_boost_earned' => 'decimal:8',
         'roi_first_notified_at' => 'datetime',
+        'moved_at' => 'datetime',
     ];
 
     protected static function booted() {
@@ -53,6 +56,10 @@ class BotInvestment extends Model {
 
     public function termination() {
         return $this->hasOne(BotTermination::class);
+    }
+
+    public function movedFromBot() {
+        return $this->belongsTo(Bot::class, 'moved_from_bot_id');
     }
 
     public function user() {

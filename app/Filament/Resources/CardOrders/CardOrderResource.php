@@ -5,6 +5,7 @@ namespace App\Filament\Resources\CardOrders;
 use App\Enums\CardOrderStatus;
 use App\Filament\Resources\CardOrders\Pages\ListCardOrders;
 use App\Filament\Resources\CardOrders\Pages\ViewCardOrder;
+use App\Filament\Resources\CardOrders\RelationManagers\PaymentsRelationManager;
 use App\Filament\Resources\CardOrders\RelationManagers\TransactionsRelationManager;
 use App\Filament\Resources\CardOrders\Schemas\CardOrderInfolist;
 use App\Filament\Resources\CardOrders\Tables\CardOrdersTable;
@@ -42,6 +43,7 @@ class CardOrderResource extends Resource
     public static function getRelations(): array
     {
         return [
+            PaymentsRelationManager::class,
             TransactionsRelationManager::class,
         ];
     }

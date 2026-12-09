@@ -31,6 +31,8 @@
 
                 
 
+                <x-invora.language-switcher compact />
+
                 <livewire:notifications-dropdown />
 
 

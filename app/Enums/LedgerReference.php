@@ -28,4 +28,5 @@ enum LedgerReference: string
     case CARD_PREORDER_REFUND = 'card_preorder_refund';
     case CARD_TOPUP = 'card_topup';
     case CARD_WITHDRAWAL = 'card_withdrawal';
+    case CARD_PAYMENT_CREDIT = 'card_payment_credit';
 }

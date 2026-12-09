@@ -12,12 +12,23 @@ class ListCardOrders extends ListRecords
 {
     protected static string $resource = CardOrderResource::class;
 
+    public function getDefaultActiveTab(): string|int|null
+    {
+        return 'review';
+    }
+
     public function getTabs(): array
     {
         $count = fn (array $statuses) => CardOrder::whereIn('status', $statuses)->count();
         $open = [CardOrderStatus::APPROVED->value, CardOrderStatus::PROCESSING->value, CardOrderStatus::SHIPPED->value];
 
+        $unpaid = [CardOrderStatus::AWAITING_PAYMENT->value, CardOrderStatus::PAYMENT_EXPIRED->value];
+
         return [
+            'payment' => Tab::make('Awaiting payment')
+                ->badge($count([CardOrderStatus::AWAITING_PAYMENT->value]) ?: null)
+                ->badgeColor('gray')
+                ->modifyQueryUsing(fn ($query) => $query->whereIn('status', $unpaid)),
             'review' => Tab::make('To review')
                 ->badge($count([CardOrderStatus::PENDING->value]) ?: null)
                 ->badgeColor('warning')

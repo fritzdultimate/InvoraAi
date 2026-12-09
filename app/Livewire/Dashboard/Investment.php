@@ -171,9 +171,22 @@ class Investment extends Component
         $selectedUpgradeBot = Bot::where('id', $this->upgradedBotId)->first();
         if(!$this->selectedLicense || !$selectedUpgradeBot) return;
 
+        $plan = $this->upgradePlan;
+
+        if ($plan['short'] > 0) {
+            $this->addError('asset', 'Your selected balance is $' . number_format($plan['short'], 2) . ' short. Top up your balance or choose another one to continue.');
+            return;
+        }
+
+        $moving = $plan['rows']->count();
+
         $this->type = 'success';
-        $this->title = 'Upgrade License';
-        $this->message = 'Current bot will be upgraded to selected bot.';
+        $this->title = 'Upgrade to ' . $selectedUpgradeBot->name;
+        $this->message = $moving
+            ? $moving . ' running ' . str('investment')->plural($moving) . ' will move to ' . $selectedUpgradeBot->name . ' and keep ' . ($moving > 1 ? 'their' : 'its') . ' maturity ' . str('date')->plural($moving) . '. '
+                . ($plan['top_up'] > 0 ? '$' . number_format($plan['top_up'], 2) . ' in top-ups will be added so every position meets the new minimum. ' : '')
+                . 'Total charged: $' . number_format($plan['total'], 2) . '.'
+            : 'Your license moves to ' . $selectedUpgradeBot->name . '. Total charged: $' . number_format($plan['total'], 2) . '.';
         $this->confirmText = 'Proceed';
         $this->action = 'upgradeLicense';
 
@@ -306,6 +319,8 @@ class Investment extends Component
 
         $this->upgradeMode = true;
         $this->renewMode = false;
+        $this->upgradedBotId = null;
+        $this->resetErrorBag();
         $this->availableUpgradeBots = Bot::where('price', '>', $this->selectedLicense->bot->price)
             ->whereDoesntHave('licenses', function ($q) {
                 $q->where('user_id', $this->selectedLicense->user_id);
@@ -313,6 +328,24 @@ class Investment extends Component
             ->orderBy('price')
             ->get();
         $this->showModal = true;
+    }
+
+    // what the selected upgrade will move and charge, shown in the upgrade modal
+    public function getUpgradePlanProperty(): ?array {
+        if (! $this->upgradeMode || ! $this->selectedLicense || ! $this->upgradedBotId) return null;
+
+        $bot = Bot::find($this->upgradedBotId);
+        if (! $bot) return null;
+
+        $plan = BotInvestmentService::upgradePlan($this->selectedLicense, $bot);
+        $plan['bot'] = $bot;
+        $plan['short'] = BotInvestmentService::upgradeShortfall(auth()->user(), $this->asset, $plan);
+
+        return $plan;
+    }
+
+    public function updatedAsset() {
+        $this->resetErrorBag('asset');
     }
 
     public function upgradeLicense() {
@@ -345,15 +378,13 @@ class Investment extends Component
             $selectedUpgradeBot = Bot::where('id', $this->upgradedBotId)->first();
             if(!$this->selectedLicense || !$selectedUpgradeBot) return;
 
-            BotInvestmentService::upgrade($this->selectedLicense, $selectedUpgradeBot, $this->asset);
+            $moved = BotInvestmentService::upgrade($this->selectedLicense, $selectedUpgradeBot, $this->asset);
 
             $this->showModal = false;
             $this->upgradeMode = false;
 
-            // $this->dispatch('toast', payload: [
-            //     'message' => 'Bot upgraded successfully!'
-            // ]);
-            $this->dispatch('success', message: 'Bot upgraded successfully!');
+            $this->dispatch('success', message: 'Upgraded to ' . $selectedUpgradeBot->name . '.'
+                . ($moved ? ' ' . $moved . ' running ' . str('investment')->plural($moved) . ' moved over.' : ''));
         } catch(\Throwable $e) {
             $this->dispatch('error', message: $e->getMessage() ?: 'Upgrade failed. Please try again.');
         }

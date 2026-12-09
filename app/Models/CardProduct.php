@@ -80,7 +80,7 @@ class CardProduct extends Model
     public function claimedCount(): int
     {
         return $this->orders()
-            ->whereNotIn('status', [CardOrderStatus::CANCELLED->value, CardOrderStatus::REJECTED->value])
+            ->whereNotIn('status', CardOrderStatus::released())
             ->count();
     }
 

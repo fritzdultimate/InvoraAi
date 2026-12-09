@@ -5,9 +5,11 @@ namespace App\Models;
 use App\Enums\CardForm;
 use App\Enums\CardNetwork;
 use App\Enums\CardOrderStatus;
+use App\Enums\LedgerAsset;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 
@@ -22,6 +24,7 @@ class CardOrder extends Model
         'tracking_url', 'last_four', 'expiry', 'user_message', 'admin_note', 'debit_ledger_id',
         'refund_ledger_id', 'approved_at', 'processing_at', 'shipped_at', 'activated_at', 'cancelled_at',
         'rejected_at', 'refunded_at', 'card_number', 'card_number_hash', 'cvv', 'balance', 'frozen_at', 'frozen_reason',
+        'paid_at', 'payment_currency',
     ];
 
     protected $hidden = ['card_number', 'card_number_hash', 'cvv'];
@@ -44,6 +47,7 @@ class CardOrder extends Model
         'balance' => 'decimal:2',
         'frozen_at' => 'datetime',
         'deleted_at' => 'datetime',
+        'paid_at' => 'datetime',
     ];
 
     public function user(): BelongsTo
@@ -59,6 +63,36 @@ class CardOrder extends Model
     public function transactions(): HasMany
     {
         return $this->hasMany(CardTransaction::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(CardPayment::class);
+    }
+
+    public function latestPayment(): HasOne
+    {
+        return $this->hasOne(CardPayment::class)->latestOfMany();
+    }
+
+    public function isPaid(): bool
+    {
+        return $this->paid_at !== null;
+    }
+
+    // crypto payments are refunded to the main balance
+    public function refundAsset(): LedgerAsset
+    {
+        return LedgerAsset::tryFrom($this->paid_from) ?? LedgerAsset::MAIN;
+    }
+
+    public function paidFromLabel(): string
+    {
+        if ($this->paid_from === 'crypto') {
+            return 'Crypto'.($this->payment_currency ? ' ('.strtoupper($this->payment_currency).')' : '');
+        }
+
+        return LedgerAsset::tryFrom($this->paid_from)?->label() ?? ucfirst((string) $this->paid_from);
     }
 
     public function hasNumber(): bool
@@ -105,7 +139,9 @@ class CardOrder extends Model
     public function stepTime(CardOrderStatus $step): ?\Illuminate\Support\Carbon
     {
         return match ($step) {
-            CardOrderStatus::PENDING => $this->created_at,
+            CardOrderStatus::AWAITING_PAYMENT => $this->created_at,
+            CardOrderStatus::PAYMENT_EXPIRED => null,
+            CardOrderStatus::PENDING => $this->paid_at,
             CardOrderStatus::APPROVED => $this->approved_at,
             CardOrderStatus::PROCESSING => $this->processing_at,
             CardOrderStatus::SHIPPED => $this->shipped_at,

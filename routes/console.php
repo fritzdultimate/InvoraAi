@@ -27,3 +27,8 @@ Schedule::call(function($schedule) {
     // });
 })->everyMinute();
 
+// card pre-orders whose crypto payment window passed with nothing sent
+Schedule::call(fn () => app(\App\Services\Card\CardPaymentService::class)->expireStale())
+    ->everyFiveMinutes()
+    ->name('cards:expire-payments')
+    ->withoutOverlapping();

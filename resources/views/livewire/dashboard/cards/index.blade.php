@@ -25,7 +25,7 @@
                 errors: {},
                 busy: false,
                 labels: { details: 'Card', delivery: 'Delivery', payment: 'Payment', review: 'Review' },
-                fieldStep: { name_on_card: 'details', phone: 'delivery', address_line1: 'delivery', city: 'delivery', state: 'delivery', country: 'delivery', balance: 'payment', agree: 'review' },
+                fieldStep: { name_on_card: 'details', phone: 'delivery', address_line1: 'delivery', city: 'delivery', state: 'delivery', country: 'delivery', coin: 'payment', agree: 'review' },
                 get steps() { return this.form === 'physical' ? ['details', 'delivery', 'payment', 'review'] : ['details', 'payment', 'review']; },
                 get key() { return this.steps[this.step]; },
                 get last() { return this.step === this.steps.length - 1; },
@@ -41,10 +41,7 @@
                         [['address_line1', 'Enter your address.'], ['city', 'Enter your city.'], ['state', 'Enter your state or region.'], ['country', 'Enter your country.'], ['phone', 'Enter a phone number.']]
                             .forEach(([f, m]) => { if (! (w[f] || '').trim()) e[f] = m; });
                     }
-                    if (key === 'payment') {
-                        if (! w.balance) e.balance = 'Choose a balance.';
-                        else if ((cfg.balances[w.balance] ?? 0) < cfg.fee) e.balance = 'That balance is too low for this card.';
-                    }
+                    if (key === 'payment' && ! w.coin) e.coin = 'Choose the coin you want to pay with.';
                     if (key === 'review' && ! w.agree) e.agree = 'Please confirm the pre-order terms.';
                     this.errors = e;
                     return Object.keys(e).length === 0;
@@ -79,7 +76,7 @@
         <div class="ic-hero__copy">
             <span class="ic-pill {{ $open ? 'ic-pill--live' : 'ic-pill--muted' }}"><i></i>{{ $open ? 'Pre-orders now open' : 'Pre-orders paused' }}</span>
             <h1 class="ic-hero__title">Your Invora,<br><span>in your wallet.</span></h1>
-            <p class="ic-hero__lead">Reserve a Visa or Mastercard in a few taps. Pay the pre-order fee from your balance, follow every step of production and delivery, and get the full fee back if your order is cancelled or not approved.</p>
+            <p class="ic-hero__lead">Reserve a Visa or Mastercard in a few taps. Pay the pre-order fee in crypto, watch the payment confirm live, then follow every step of production and delivery.</p>
 
             <div class="ic-hero__cta">
                 <a href="#catalogue" class="ic-btn ic-btn--lg">Choose card <iconify-icon icon="solar:arrow-right-linear"></iconify-icon></a>
@@ -137,7 +134,7 @@
                     @php
                         $journey = \App\Enums\CardOrderStatus::journey($order->form);
                         $pos = array_search($order->status, $journey, true);
-                        $progress = $pos === false ? 100 : max(round($pos / (count($journey) - 1) * 100), 8);
+                        $progress = $pos === false ? ($order->status->isUnpaid() ? 4 : 100) : max(round($pos / (count($journey) - 1) * 100), 8);
                     @endphp
                     <a href="{{ route('cards.order', $order) }}" class="ic-order">
                         <x-cards.visual :network="$order->network" :design="$order->design" :last4="$order->last_four" :tilt="false" size="xs" />
@@ -146,7 +143,7 @@
                                 <p class="ic-order__name">{{ $order->card_name }} <small>· {{ $order->form === CardForm::PHYSICAL ? 'Physical' : 'Virtual' }}</small></p>
                                 <span class="ic-status ic-status--{{ $order->status->color() }}">{{ $order->status->label() }}</span>
                             </div>
-                            <p class="ic-muted ic-mono">{{ $order->reference }} · {{ $order->created_at->format('d M Y') }}</p>
+                            <p class="ic-muted ic-mono">{{ $order->reference }} · {{ $order->created_at->format('d M Y') }}@if ($order->status->isUnpaid()) · <span class="ic-warn-text">Tap to pay</span>@endif</p>
                             <div class="ic-progress ic-progress--{{ $order->status->color() }}"><i style="width: {{ $progress }}%"></i></div>
                         </div>
                         <iconify-icon icon="solar:alt-arrow-right-linear" class="ic-order__arrow"></iconify-icon>
@@ -171,7 +168,7 @@
         </div>
         <div class="ic-fact">
             <span class="ic-fact__icon ic-fact__icon--green"><iconify-icon icon="solar:wallet-money-bold"></iconify-icon></span>
-            <p><strong>Pay from your balance</strong>No new deposit needed if your balance covers the fee.</p>
+            <p><strong>Pay in crypto</strong>USDT, BTC, ETH and more. Confirmed automatically, usually in minutes.</p>
         </div>
         <div class="ic-fact">
             <span class="ic-fact__icon ic-fact__icon--amber"><iconify-icon icon="solar:refresh-circle-bold"></iconify-icon></span>
@@ -257,7 +254,12 @@
                             <div class="ic-stock"><i style="width: {{ $product->stock ? round(($product->stock - $left) / $product->stock * 100) : 0 }}%"></i></div>
                         @endif
 
-                        @if ($reason)
+                        @if ($unpaid = $unpaidOrders->get($product->id))
+                            <a href="{{ route('cards.order', $unpaid) }}" class="ic-btn ic-btn--block ic-btn--lg ic-btn--shine">
+                                <iconify-icon icon="solar:wallet-money-bold"></iconify-icon> Complete payment
+                            </a>
+                            <p class="ic-reason">Your pre-order {{ $unpaid->reference }} is waiting for payment.</p>
+                        @elseif ($reason)
                             <button type="button" class="ic-btn ic-btn--block ic-btn--lg ic-btn--ghost" disabled>{{ $left === 0 ? 'Sold out' : 'Not available' }}</button>
                             @unless ($blocked)<p class="ic-reason">{{ $reason }}</p>@endunless
                         @else
@@ -335,7 +337,7 @@
         </div>
         <ol class="ic-journey">
             @foreach ([
-                ['solar:card-send-bold', 'Pre-order', 'Pick a card and pay the fee from your balance.'],
+                ['solar:card-send-bold', 'Pre-order', 'Pick a card and pay the fee in crypto.'],
                 ['solar:shield-check-bold', 'Review', 'We check your account and approve the order.'],
                 ['solar:settings-bold', 'Production', 'Your card is made with your name on it.'],
                 ['solar:delivery-bold', 'Delivery', 'Physical cards ship with a tracking number.'],
@@ -361,8 +363,8 @@
         </div>
         <div class="ic-faq">
             @foreach ([
-                ['When am I charged?', 'The pre-order fee is taken from the balance you choose the moment you place the order. Nothing else is charged.'],
-                ['Can I get my money back?', 'Yes. If an admin does not approve your order, or you cancel while cancelling is allowed, the full fee returns to the balance you paid from.'],
+                ['How do I pay?', 'Choose a coin, then send the exact amount shown to the address on your order page. The page updates by itself while the payment confirms, and your pre-order moves to review as soon as it lands.'],
+                ['Can I get my money back?', 'Yes. If an admin does not approve your order, or you cancel while cancelling is allowed, the full fee is added to your Invora main balance.'],
                 ['What is the difference between physical and virtual?', 'A physical card is produced and shipped to your address. A virtual card is issued to your dashboard once approved, with no shipping.'],
                 ['How long does it take?', 'Each card shows its delivery estimate. You can follow every step on your order page, and we email you at each stage.'],
                 ['Why do I need KYC?', 'Payment cards are issued to verified people only. Complete identity verification in your profile before you pre-order.'],
@@ -393,7 +395,7 @@
         @php $forms = array_map(fn ($f) => $f->value, $product->forms()); @endphp
         <div class="ic-sheet" x-cloak wire:key="sheet-{{ $product->id }}"
              x-show="open === {{ $product->id }}"
-             x-data="icSheet({ id: {{ $product->id }}, forms: @js($forms), fee: {{ (float) $product->preorder_fee }}, balances: @js($balances->map(fn ($b) => $b['amount'])) })"
+             x-data="icSheet({ id: {{ $product->id }}, forms: @js($forms), fee: {{ (float) $product->preorder_fee }} })"
              x-on:ic-open.window="if ($event.detail === {{ $product->id }}) reset()"
              x-on:ic-invalid.window="if (open === {{ $product->id }}) serverErrors($event.detail.errors)"
              x-on:keydown.escape.window="if (open === {{ $product->id }}) open = null">
@@ -479,24 +481,30 @@
 
                         {{-- step: payment --}}
                         <div class="ic-step-pane" x-show="key === 'payment'">
-                            <h4 class="ic-h4">Pay the pre-order fee from</h4>
-                            <p class="ic-muted">${{ number_format($product->preorder_fee, 2) }} is taken now and returned if the pre-order is cancelled or not approved.</p>
-                            <div class="ic-options">
-                                @foreach ($balances as $value => $b)
-                                    @php $short = $b['amount'] < (float) $product->preorder_fee; @endphp
-                                    <label @class(['ic-option', 'is-short' => $short]) :class="$wire.balance === '{{ $value }}' && 'is-selected'">
-                                        <input type="radio" wire:model="balance" value="{{ $value }}" class="sr-only">
-                                        <span class="ic-option__radio"></span>
-                                        <span class="ic-option__body">
-                                            <strong>{{ $b['label'] }}</strong>
-                                            <small>{{ $short ? 'Not enough for this card' : 'Available' }}</small>
-                                        </span>
-                                        <span class="ic-option__amount">${{ number_format($b['amount'], 2) }}</span>
-                                    </label>
-                                @endforeach
-                            </div>
-                            <em class="ic-error" x-show="errors.balance" x-text="errors.balance"></em>
-                            <a href="{{ route('deposit') }}" class="ic-link" x-show="errors.balance"><iconify-icon icon="solar:card-send-linear"></iconify-icon>Top up your balance</a>
+                            <h4 class="ic-h4">Pay ${{ number_format($product->preorder_fee, 2) }} with crypto</h4>
+                            <p class="ic-muted">Pick a coin. On the next screen you get the exact amount and a wallet address, and the page tracks your payment live.</p>
+                            @if (empty($coins))
+                                <div class="ic-banner ic-banner--warn">
+                                    <iconify-icon icon="solar:danger-triangle-bold" class="text-xl"></iconify-icon>
+                                    <p>Crypto payments are unavailable right now. Please try again in a few minutes.</p>
+                                </div>
+                            @else
+                                <div class="ic-coins">
+                                    @foreach ($coins as $c)
+                                        <label class="ic-coin" :class="$wire.coin === '{{ $c['code'] }}' && 'is-selected'">
+                                            <input type="radio" wire:model="coin" value="{{ $c['code'] }}" class="sr-only">
+                                            <iconify-icon icon="{{ $c['icon'] }}" class="ic-coin__icon"></iconify-icon>
+                                            <span class="ic-coin__body">
+                                                <strong>{{ $c['symbol'] }}</strong>
+                                                <small>{{ $c['network'] ?? $c['name'] }}</small>
+                                            </span>
+                                            <iconify-icon icon="solar:check-circle-bold" class="ic-coin__tick"></iconify-icon>
+                                        </label>
+                                    @endforeach
+                                </div>
+                            @endif
+                            <em class="ic-error" x-show="errors.coin" x-text="errors.coin"></em>
+                            <p class="ic-secure"><iconify-icon icon="solar:shield-keyhole-bold"></iconify-icon>Processed by NOWPayments. Send only the selected coin on the selected network.</p>
                         </div>
 
                         {{-- step: review --}}
@@ -508,12 +516,12 @@
                                 <div><dt>Name on card</dt><dd class="ic-mono" x-text="($wire.name_on_card || '').toUpperCase()"></dd></div>
                                 <div x-show="form === 'physical'"><dt>Deliver to</dt><dd x-text="[$wire.address_line1, $wire.address_line2, $wire.city, $wire.state, $wire.postal_code, $wire.country].filter(Boolean).join(', ')"></dd></div>
                                 <div><dt>Card limit</dt><dd>{{ $product->limitLabel() }}</dd></div>
-                                <div><dt>Paid from</dt><dd x-text="@js($balances->map(fn ($b) => $b['label']))[$wire.balance] ?? ''"></dd></div>
+                                <div><dt>Pay with</dt><dd x-text="@js(collect($coins)->mapWithKeys(fn ($c) => [$c['code'] => $c['symbol'].($c['network'] ? ' · '.$c['network'] : '')]))[$wire.coin] ?? ''"></dd></div>
                                 <div class="ic-review__total"><dt>Pre-order fee</dt><dd>${{ number_format($product->preorder_fee, 2) }}</dd></div>
                             </dl>
                             <label class="ic-check">
                                 <input type="checkbox" wire:model="agree">
-                                <span>I understand the fee is taken now and refunded in full if my pre-order is cancelled or not approved. Delivery times are estimates.</span>
+                                <span>I'll pay the ${{ number_format($product->preorder_fee, 2) }} fee in crypto on the next screen. If my pre-order is cancelled or not approved, the fee is added to my Invora main balance. Delivery times are estimates.</span>
                             </label>
                             <em class="ic-error" x-show="errors.agree" x-text="errors.agree"></em>
                         </div>
@@ -524,9 +532,9 @@
                     <button type="button" class="ic-btn ic-btn--ghost ic-btn--back" x-on:click="step === 0 ? open = null : back()" x-text="step === 0 ? 'Cancel' : 'Back'">Cancel</button>
                     <button type="button" class="ic-btn" x-show="! last" x-on:click="next()">Continue</button>
                     <button type="button" class="ic-btn ic-btn--shine" x-show="last" x-cloak x-on:click="pay()" :disabled="busy">
-                        <span x-show="! busy">Pay ${{ number_format($product->preorder_fee, 2) }}</span>
+                        <span x-show="! busy">Continue to payment</span>
                         <span x-show="busy" x-cloak class="ic-spin"></span>
-                        <span x-show="busy" x-cloak>Placing…</span>
+                        <span x-show="busy" x-cloak>Opening payment…</span>
                     </button>
                 </footer>
             </div>

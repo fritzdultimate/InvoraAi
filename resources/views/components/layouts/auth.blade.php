@@ -271,5 +271,6 @@
         @livewireScripts
         @fluxScripts
     @include('components.layouts.live-chat')
+    <x-invora.translate-scripts />
 </body>
 </html>

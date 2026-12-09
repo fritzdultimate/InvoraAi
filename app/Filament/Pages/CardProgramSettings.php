@@ -93,12 +93,13 @@ class CardProgramSettings extends Page
                             ->label('An active bot license is required'),
                     ]),
 
-                Section::make('Payment and cancelling')
+                Section::make('Balances and cancelling')
+                    ->description('The pre-order fee is always paid with a fresh crypto payment (NOWPayments). Refunds go to the main balance. Unpaid orders can always be cancelled.')
                     ->icon('heroicon-o-banknotes')
                     ->columns(2)
                     ->schema([
                         CheckboxList::make('allowed_balances')
-                            ->label('Customers can pay from')
+                            ->label('Customers can top up cards from')
                             ->options(['main' => 'Main balance', 'deposit' => 'Deposit balance'])
                             ->required(),
 

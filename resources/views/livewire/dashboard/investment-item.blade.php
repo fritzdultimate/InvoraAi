@@ -23,6 +23,9 @@
 
                 <div class="invora-hero-sub">
                     Investment #{{ $investment->id }}
+                    @if($investment->moved_at)
+                        · moved from {{ $investment->movedFromBot?->name ?? 'previous bot' }} on {{ $investment->moved_at->format('M d, Y') }}
+                    @endif
                 </div>
 
                 @if($investment->roi_promo_id)

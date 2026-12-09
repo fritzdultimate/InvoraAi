@@ -2,7 +2,6 @@
 
 namespace App\Mail;
 
-use App\Enums\LedgerAsset;
 use App\Models\CardOrder;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
@@ -33,7 +32,7 @@ class CardOrderUpdateMail extends Mailable
             'Card' => $this->order->card_name.' · '.$this->order->network->label(),
             'Status' => $this->order->status->label(),
             'Pre-order fee' => '$'.number_format($this->order->fee, 2),
-            'Paid from' => LedgerAsset::from($this->order->paid_from)->label(),
+            'Paid with' => $this->order->paidFromLabel(),
         ];
 
         if ($this->order->tracking_number) {

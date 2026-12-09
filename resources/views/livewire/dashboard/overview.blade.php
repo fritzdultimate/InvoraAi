@@ -1,6 +1,15 @@
 @push('styles')
     <style>
         /* BACKDROP */
+        .invora-license-btn.guides-btn {
+            margin-top: 10px;
+            display: flex; align-items: center; justify-content: center; gap: 6px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(0, 176, 139, 0.45);
+            color: #d7f5ee;
+        }
+        .invora-license-btn.guides-btn:hover { background: rgba(0, 176, 139, 0.12); }
+
         .introjs-overlay {
             background: rgba(2, 6, 23, 0.85) !important;
         }
@@ -254,6 +263,11 @@
                     Live Trading
                 </a>
 
+                <a id="guides" href="{{ route('dashboard.guides') }}" class="invora-license-btn guides-btn">
+                    <iconify-icon icon="solar:play-circle-bold"></iconify-icon>
+                    Watch Guides
+                </a>
+
             </div>
 
             <!-- BALANCE SIDE -->
@@ -479,6 +493,11 @@
                             element: document.querySelector('#withdraw'),
                             title: "Withdraw Anytime",
                             intro: "Easily withdraw your profits here."
+                        },
+                        {
+                            element: document.querySelector('#guides'),
+                            title: "Watch the Guides",
+                            intro: "Short videos show you how to verify your account, fund it, withdraw and earn with referrals. Rewatch them anytime from <b>Video Guides</b> in the menu."
                         }
                     ]
                 });

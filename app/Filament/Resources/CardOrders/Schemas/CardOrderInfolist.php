@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\CardOrders\Schemas;
 
-use App\Enums\LedgerAsset;
 use App\Models\CardOrder;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Schemas\Components\Section;
@@ -24,11 +23,33 @@ class CardOrderInfolist
                         TextEntry::make('card_name')->label('Card'),
                         TextEntry::make('network')->formatStateUsing(fn ($state, CardOrder $record) => $state->label().' · '.$record->form->label()),
                         TextEntry::make('fee')->money('USD'),
-                        TextEntry::make('paid_from')->formatStateUsing(fn ($state) => LedgerAsset::from($state)->label()),
+                        TextEntry::make('paid_from')->label('Paid with')->formatStateUsing(fn ($state, CardOrder $record) => $record->paidFromLabel()),
+                        TextEntry::make('paid_at')->label('Paid at')->dateTime()->placeholder('Not paid yet'),
                         TextEntry::make('spending_limit')->label('Card limit')->formatStateUsing(fn ($state, CardOrder $record) => $record->limitLabel()),
                         TextEntry::make('name_on_card')->fontFamily('mono'),
                         TextEntry::make('user_message')->label('Last message to customer')->columnSpanFull()->placeholder('None'),
                         TextEntry::make('admin_note')->label('Internal note')->columnSpanFull()->placeholder('None'),
+                    ]),
+
+                Section::make('Crypto payment')
+                    ->columnSpan(2)
+                    ->columns(3)
+                    ->visible(fn (CardOrder $record) => $record->latestPayment !== null)
+                    ->description('Latest payment attempt. All attempts are listed under Payments below.')
+                    ->schema([
+                        TextEntry::make('latestPayment.status')->label('Status')->badge()
+                            ->formatStateUsing(fn ($state, CardOrder $record) => $record->latestPayment->statusLabel().' ('.$state.')')
+                            ->color(fn (CardOrder $record) => match (true) {
+                                $record->latestPayment->isFinished() => 'success',
+                                $record->latestPayment->isPartial() => 'warning',
+                                $record->latestPayment->isExpired() => 'gray',
+                                default => 'info',
+                            }),
+                        TextEntry::make('latestPayment.pay_amount')->label('Amount asked')
+                            ->formatStateUsing(fn ($state, CardOrder $record) => rtrim(rtrim(number_format((float) $state, 8), '0'), '.').' '.$record->latestPayment->coin()),
+                        TextEntry::make('latestPayment.received_usd')->label('Received')->money('USD'),
+                        TextEntry::make('latestPayment.pay_address')->label('Address')->fontFamily('mono')->copyable()->columnSpan(2),
+                        TextEntry::make('latestPayment.payment_id')->label('NOWPayments ID')->fontFamily('mono')->copyable(),
                     ]),
 
                 Section::make('Customer')

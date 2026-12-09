@@ -7,6 +7,8 @@ use Filament\Support\Contracts\HasLabel;
 
 enum CardOrderStatus: string implements HasLabel, HasColor
 {
+    case AWAITING_PAYMENT = 'awaiting_payment';
+    case PAYMENT_EXPIRED = 'payment_expired';
     case PENDING = 'pending';
     case APPROVED = 'approved';
     case PROCESSING = 'processing';
@@ -18,6 +20,8 @@ enum CardOrderStatus: string implements HasLabel, HasColor
     public function label(): string
     {
         return match ($this) {
+            self::AWAITING_PAYMENT => 'Awaiting payment',
+            self::PAYMENT_EXPIRED => 'Payment expired',
             self::PENDING => 'Under review',
             self::APPROVED => 'Approved',
             self::PROCESSING => 'In production',
@@ -32,6 +36,8 @@ enum CardOrderStatus: string implements HasLabel, HasColor
     public function color(): string
     {
         return match ($this) {
+            self::AWAITING_PAYMENT => 'warning',
+            self::PAYMENT_EXPIRED => 'gray',
             self::PENDING => 'warning',
             self::APPROVED, self::PROCESSING => 'info',
             self::SHIPPED => 'primary',
@@ -56,6 +62,18 @@ enum CardOrderStatus: string implements HasLabel, HasColor
         return in_array($this, [self::CANCELLED, self::REJECTED]);
     }
 
+    // placed but the fee hasn't been paid yet
+    public function isUnpaid(): bool
+    {
+        return in_array($this, [self::AWAITING_PAYMENT, self::PAYMENT_EXPIRED]);
+    }
+
+    // statuses that don't hold stock or count toward the per-user limit
+    public static function released(): array
+    {
+        return [self::CANCELLED->value, self::REJECTED->value, self::PAYMENT_EXPIRED->value];
+    }
+
     public function isOpen(): bool
     {
         return ! $this->isClosed() && $this !== self::ACTIVE;
@@ -65,8 +83,8 @@ enum CardOrderStatus: string implements HasLabel, HasColor
     public static function journey(CardForm $form): array
     {
         return $form === CardForm::PHYSICAL
-            ? [self::PENDING, self::APPROVED, self::PROCESSING, self::SHIPPED, self::ACTIVE]
-            : [self::PENDING, self::APPROVED, self::PROCESSING, self::ACTIVE];
+            ? [self::AWAITING_PAYMENT, self::PENDING, self::APPROVED, self::PROCESSING, self::SHIPPED, self::ACTIVE]
+            : [self::AWAITING_PAYMENT, self::PENDING, self::APPROVED, self::PROCESSING, self::ACTIVE];
     }
 
     public static function options(): array

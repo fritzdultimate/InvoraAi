@@ -160,6 +160,20 @@
 			</li>
 			
 
+			<li class="sidebar-menu-group-title">Help</li>
+			<li>
+				<a href="{{ route('dashboard.guides') }}">
+					<iconify-icon icon="solar:play-circle-bold" class="menu-icon"></iconify-icon>
+					<span>Video Guides</span>
+				</a>
+			</li>
+			<li>
+				<a href="{{ route('support.index') }}">
+					<iconify-icon icon="mdi:ticket-confirmation-outline" class="menu-icon"></iconify-icon>
+					<span>Support</span>
+				</a>
+			</li>
+
 			<li class="sidebar-menu-group-title">Account</li>
 			<li>
 				<a href="{{ route('profile') }}">

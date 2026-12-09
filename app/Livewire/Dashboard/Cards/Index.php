@@ -3,13 +3,12 @@
 namespace App\Livewire\Dashboard\Cards;
 
 use App\Enums\CardForm;
-use App\Enums\LedgerAsset;
 use App\Models\CardOrder;
 use App\Models\CardProduct;
 use App\Services\Card\CardOrderException;
 use App\Services\Card\CardOrderService;
+use App\Services\Card\CardPaymentService;
 use App\Services\Card\CardProgram;
-use App\Services\Wallet\WalletService;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
@@ -29,7 +28,7 @@ class Index extends Component
     public string $state = '';
     public string $postal_code = '';
     public string $country = '';
-    public string $balance = '';
+    public string $coin = '';
     public bool $agree = false;
 
     public function mount(): void
@@ -38,7 +37,6 @@ class Index extends Component
 
         $this->name_on_card = strtoupper(substr(auth()->user()->name ?? '', 0, 26));
         $this->country = auth()->user()->kyc?->country ?? '';
-        $this->balance = CardProgram::allowedBalances()[0]->value ?? '';
     }
 
     public function place(int $productId, string $form, CardOrderService $service)
@@ -51,6 +49,13 @@ class Index extends Component
             return;
         }
 
+        // an unpaid order for this card already exists: finish that one instead of opening another
+        if ($pending = $service->unpaidOrderFor(auth()->user(), $product)) {
+            session()->flash('success', 'You already have this card waiting for payment. Finish paying below.');
+
+            return $this->redirectRoute('cards.order', $pending);
+        }
+
         try {
             $this->validate($this->rules($type), ['agree.accepted' => 'Please confirm the pre-order terms.']);
         } catch (ValidationException $e) {
@@ -60,7 +65,7 @@ class Index extends Component
         }
 
         try {
-            $order = $service->placeOrder(auth()->user(), $product, LedgerAsset::from($this->balance), [
+            $order = $service->placeOrder(auth()->user(), $product, $this->coin, [
                 'form' => $type->value,
                 'name_on_card' => $this->name_on_card,
                 'phone' => $this->phone,
@@ -76,7 +81,7 @@ class Index extends Component
             return;
         }
 
-        session()->flash('success', 'Pre-order placed. We will email you as your card moves along.');
+        session()->flash('success', 'Pre-order created. Send the payment below to lock it in.');
 
         return $this->redirectRoute('cards.order', $order);
     }
@@ -85,7 +90,7 @@ class Index extends Component
     {
         $rules = [
             'name_on_card' => ['required', 'string', 'min:3', 'max:26', 'regex:/^[A-Za-z .\'-]+$/'],
-            'balance' => ['required', 'in:'.implode(',', array_map(fn ($a) => $a->value, CardProgram::allowedBalances()))],
+            'coin' => ['required', 'in:'.implode(',', app(CardPaymentService::class)->coinCodes())],
             'agree' => ['accepted'],
         ];
 
@@ -106,7 +111,7 @@ class Index extends Component
 
     protected function validationAttributes(): array
     {
-        return ['name_on_card' => 'name on card', 'address_line1' => 'address'];
+        return ['name_on_card' => 'name on card', 'address_line1' => 'address', 'coin' => 'coin'];
     }
 
     public function render(CardOrderService $service)
@@ -114,16 +119,18 @@ class Index extends Component
         $user = auth()->user();
         $products = CardProduct::available()->get();
 
+        $orders = CardOrder::where('user_id', $user->id)->latest()->get();
+
         return view('livewire.dashboard.cards.index', [
             'products' => $products,
+            // unpaid orders by card, so the card offers "Complete payment" instead of a new order
+            'unpaidOrders' => $orders->where('status', \App\Enums\CardOrderStatus::AWAITING_PAYMENT)->keyBy('card_product_id'),
             // why each card can't be ordered right now (null = it can)
             'reasons' => $products->mapWithKeys(fn ($p) => [$p->id => $service->blockReason($user, $p)]),
-            'orders' => CardOrder::where('user_id', $user->id)->latest()->get(),
+            'orders' => $orders,
             'blocked' => $service->blockReason($user),
             'notice' => CardProgram::notice(),
-            'balances' => collect(CardProgram::allowedBalances())->mapWithKeys(fn ($asset) => [
-                $asset->value => ['label' => $asset->label(), 'amount' => (float) WalletService::getBalance($user, $asset->value)],
-            ]),
+            'coins' => app(CardPaymentService::class)->coinOptions(),
         ]);
     }
 }

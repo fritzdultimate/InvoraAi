@@ -55,6 +55,36 @@ class NowPaymentsService {
         return $res->json();
     }
 
+    // Create a payment from a ready payload (used by card pre-orders)
+    public function createPayment(array $payload): array
+    {
+        $res = Http::withHeaders([
+            'x-api-key' => self::$apiKey,
+        ])->timeout(20)->post(self::$endpoint . '/payment', $payload);
+
+        if (! $res->successful()) {
+            throw new \Exception('NOWPayments payment error: ' . $res->body());
+        }
+
+        return $res->json();
+    }
+
+    // getCurrencies(), cached so pages don't hit the API on every load
+    public function cachedCurrencies(): array
+    {
+        $coins = Cache::get('nowpayments_coins');
+
+        if ($coins === null) {
+            $coins = $this->getCurrencies();
+
+            if ($coins) {
+                Cache::put('nowpayments_coins', $coins, now()->addMinutes(15));
+            }
+        }
+
+        return $coins;
+    }
+
     /**
      * Check invoice status
      */

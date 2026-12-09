@@ -1,33 +1,6 @@
 @props(['showHead' => true])
 
-@php
-    $guides = [
-        [
-            'slug'  => 'verify-account',
-            'step'  => 'Step 1',
-            'title' => 'Verify your account',
-            'text'  => 'Complete identity verification in a few easy steps so your account is secure and ready to transact.',
-        ],
-        [
-            'slug'  => 'fund-account',
-            'step'  => 'Step 2',
-            'title' => 'Fund your account',
-            'text'  => 'Choose a wallet, scan the deposit address, and fund your account to activate your trading bot.',
-        ],
-        [
-            'slug'  => 'withdraw-funds',
-            'step'  => 'Step 3',
-            'title' => 'Withdraw your funds',
-            'text'  => 'Request a secure withdrawal to your wallet and track it from your dashboard until it is processed.',
-        ],
-        [
-            'slug'  => 'refer-earn',
-            'step'  => 'Bonus',
-            'title' => 'Refer friends & earn',
-            'text'  => 'Share your referral link anywhere you like and start earning from everyone who joins through you.',
-        ],
-    ];
-@endphp
+@php $guides = \App\Support\VideoGuides::all(); @endphp
 
 <style>
     .invora-guides-wrap {

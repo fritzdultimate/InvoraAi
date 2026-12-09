@@ -50,7 +50,7 @@ class CardOrderService
 
         $held = CardOrder::where('user_id', $user->id)
             ->where('card_product_id', $product->id)
-            ->whereNotIn('status', [CardOrderStatus::CANCELLED->value, CardOrderStatus::REJECTED->value])
+            ->whereNotIn('status', CardOrderStatus::released())
             ->count();
 
         if ($held >= $product->max_per_user) {
@@ -61,14 +61,17 @@ class CardOrderService
     }
 
     /**
-     * Charges the pre-order fee and creates the order.
+     * Creates the order and opens a crypto payment for the fee.
+     * The order waits in "awaiting payment" until NOWPayments confirms it.
      *
      * $details: name_on_card, form (needed when the card is offered as both),
      * and for physical cards the phone and address fields.
      */
-    public function placeOrder(User $user, CardProduct $product, LedgerAsset $balance, array $details): CardOrder
+    public function placeOrder(User $user, CardProduct $product, string $coin, array $details): CardOrder
     {
-        $order = DB::transaction(function () use ($user, $product, $balance, $details) {
+        $payments = app(CardPaymentService::class);
+
+        return DB::transaction(function () use ($user, $product, $coin, $details, $payments) {
             // lock the user and the product so two requests can't both pass the checks
             $user = User::whereKey($user->id)->lockForUpdate()->firstOrFail();
             $product = CardProduct::whereKey($product->id)->lockForUpdate()->firstOrFail();
@@ -87,12 +90,8 @@ class CardOrderService
                 throw new CardOrderException('A delivery address is needed for a physical card.');
             }
 
-            if (! in_array($balance, CardProgram::allowedBalances(), true)) {
-                throw new CardOrderException('You cannot pay from that balance.');
-            }
-
-            if ((float) WalletService::getBalance($user, $balance->value) < (float) $product->preorder_fee) {
-                throw new CardOrderException('Your '.strtolower($balance->label()).' is too low for this card.');
+            if (! in_array(strtolower($coin), $payments->coinCodes(), true)) {
+                throw new CardOrderException('Choose a coin to pay with.');
             }
 
             $order = CardOrder::create([
@@ -106,8 +105,8 @@ class CardOrderService
                 'fee' => $product->preorder_fee,
                 'spending_limit' => $product->spending_limit,
                 'limit_period' => $product->limit_period,
-                'paid_from' => $balance->value,
-                'status' => CardOrderStatus::PENDING,
+                'paid_from' => 'crypto',
+                'status' => CardOrderStatus::AWAITING_PAYMENT,
                 'name_on_card' => strtoupper(trim($details['name_on_card'])),
                 ...($form === CardForm::PHYSICAL ? [
                     'phone' => $details['phone'] ?? null,
@@ -120,28 +119,65 @@ class CardOrderService
                 ] : []),
             ]);
 
-            $ledger = WalletService::debit(
-                $user,
-                (float) $product->preorder_fee,
-                LedgerReference::CARD_PREORDER,
-                $order->id,
-                "Card pre-order {$order->reference} ({$product->name})",
-                $balance
-            );
+            // a failed payment request throws and rolls the order back
+            $payments->start($order, $coin);
 
-            $order->update(['debit_ledger_id' => $ledger->id]);
-
-            return $order;
+            return $order->fresh();
         });
+    }
 
-        $this->tellUser($order, 'Pre-order received', "We have received your {$order->card_name} pre-order and it is now under review.");
-        $this->tellAdmins($order);
+    // the customer's unpaid order for this card, if any (so we send them back to it instead of making another)
+    public function unpaidOrderFor(User $user, CardProduct $product): ?CardOrder
+    {
+        return CardOrder::where('user_id', $user->id)
+            ->where('card_product_id', $product->id)
+            ->where('status', CardOrderStatus::AWAITING_PAYMENT->value)
+            ->latest('id')
+            ->first();
+    }
 
-        return $order;
+    // new payment for an unpaid order: after it expired, or to switch coin
+    public function retryPayment(CardOrder $order, User $user, string $coin): CardOrder
+    {
+        $payments = app(CardPaymentService::class);
+
+        return DB::transaction(function () use ($order, $user, $coin, $payments) {
+            $order = CardOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+
+            if ($order->user_id !== $user->id || $order->isPaid() || ! $order->status->isUnpaid()) {
+                throw new CardOrderException('This order does not need a payment.');
+            }
+
+            $current = $order->latestPayment;
+
+            if ($current && ! $current->isExpired() && ($current->stage() > 1 || (float) $current->actually_paid > 0)) {
+                throw new CardOrderException('A payment is already on its way. Please wait for it to confirm.');
+            }
+
+            if (! CardProgram::isEnabled() || ! CardProgram::isOpen()) {
+                throw new CardOrderException('Card pre-orders are closed at the moment.');
+            }
+
+            if ($order->status === CardOrderStatus::PAYMENT_EXPIRED && $order->product?->slotsLeft() === 0) {
+                throw new CardOrderException('This card sold out while your payment was open.');
+            }
+
+            if (! in_array(strtolower($coin), $payments->coinCodes(), true)) {
+                throw new CardOrderException('Choose a coin to pay with.');
+            }
+
+            $payments->start($order, $coin);
+
+            return $order->fresh();
+        });
     }
 
     public function canUserCancel(CardOrder $order): bool
     {
+        if ($order->status->isUnpaid()) {
+            return true;
+        }
+
         return match (CardProgram::cancelUntil()) {
             'pending' => $order->status === CardOrderStatus::PENDING,
             'approved' => in_array($order->status, [CardOrderStatus::PENDING, CardOrderStatus::APPROVED]),
@@ -155,7 +191,7 @@ class CardOrderService
             throw new CardOrderException('This pre-order can no longer be cancelled.');
         }
 
-        return $this->closeAndRefund($order, CardOrderStatus::CANCELLED, 'Cancelled by you. The fee has been returned to your balance.');
+        return $this->closeAndRefund($order, CardOrderStatus::CANCELLED, 'Cancelled by you.');
     }
 
     public function reject(CardOrder $order, string $reason): CardOrder
@@ -246,14 +282,18 @@ class CardOrderService
                 app(CardWalletService::class)->returnBalance($order, "Card {$order->reference} closed, balance returned");
             }
 
-            if ($refundFee && ! $order->refunded_at && $order->status !== CardOrderStatus::ACTIVE) {
+            if (! $order->isPaid()) {
+                app(CardPaymentService::class)->creditPartials($order);
+            }
+
+            if ($refundFee && $order->isPaid() && ! $order->refunded_at && $order->status !== CardOrderStatus::ACTIVE) {
                 $ledger = WalletService::credit(
                     $order->user,
                     (float) $order->fee,
                     LedgerReference::CARD_PREORDER_REFUND,
                     $order->id,
                     "Card pre-order refund {$order->reference}",
-                    LedgerAsset::from($order->paid_from)
+                    $order->refundAsset()
                 );
 
                 $order->update(['refunded_at' => now(), 'refund_ledger_id' => $ledger->id]);
@@ -286,39 +326,53 @@ class CardOrderService
         $order->forceDelete();
     }
 
+    // closes an open order; the fee goes back only if it was paid, part payments always go back
     protected function closeAndRefund(CardOrder $order, CardOrderStatus $status, string $message): CardOrder
     {
-        $order = DB::transaction(function () use ($order, $status, $message) {
+        $returned = 0;
+
+        $order = DB::transaction(function () use ($order, $status, $message, &$returned) {
             $order = CardOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
             if (! $order->status->isOpen() || $order->refunded_at) {
                 throw new CardOrderException('This pre-order is already closed.');
             }
 
-            $ledger = WalletService::credit(
-                $order->user,
-                (float) $order->fee,
-                LedgerReference::CARD_PREORDER_REFUND,
-                $order->id,
-                "Card pre-order refund {$order->reference}",
-                LedgerAsset::from($order->paid_from)
-            );
-
-            $order->update([
+            $changes = [
                 'status' => $status,
                 $status === CardOrderStatus::CANCELLED ? 'cancelled_at' : 'rejected_at' => now(),
-                'refunded_at' => now(),
-                'refund_ledger_id' => $ledger->id,
                 'user_message' => $message,
-            ]);
+            ];
+
+            if ($order->isPaid()) {
+                $ledger = WalletService::credit(
+                    $order->user,
+                    (float) $order->fee,
+                    LedgerReference::CARD_PREORDER_REFUND,
+                    $order->id,
+                    "Card pre-order refund {$order->reference}",
+                    $order->refundAsset()
+                );
+
+                $changes += ['refunded_at' => now(), 'refund_ledger_id' => $ledger->id];
+                $returned = (float) $order->fee;
+            } else {
+                $returned = app(CardPaymentService::class)->creditPartials($order);
+            }
+
+            $order->update($changes);
 
             return $order;
         });
 
+        $money = $returned > 0
+            ? ' $'.number_format($returned, 2).' has been returned to your '.strtolower($order->refundAsset()->label()).'.'
+            : '';
+
         $this->tellUser(
             $order,
             $status === CardOrderStatus::CANCELLED ? 'Pre-order cancelled' : 'Pre-order not approved',
-            $message.' $'.number_format($order->fee, 2).' has been returned to your '.strtolower(LedgerAsset::from($order->paid_from)->label()).'.'
+            $message.$money
         );
 
         return $order;
@@ -330,7 +384,7 @@ class CardOrderService
     }
 
     // in-app notification plus email; runs after the money has moved, so it must never throw
-    protected function tellUser(CardOrder $order, string $title, string $text): void
+    public function tellUser(CardOrder $order, string $title, string $text): void
     {
         try {
             NotificationService::createForUser($order->user, [
@@ -346,7 +400,7 @@ class CardOrderService
     }
 
     // the order is already paid at this point, so a failed alert is logged, never thrown
-    protected function tellAdmins(CardOrder $order): void
+    public function tellAdmins(CardOrder $order): void
     {
         try {
             $this->sendAdminAlert($order);
@@ -362,12 +416,12 @@ class CardOrderService
             badge: 'CARD PRE-ORDER',
             badgeColor: 'info',
             heading: "{$order->user->name} pre-ordered a {$order->card_name}",
-            intro: 'The fee has been charged. Review the order in the admin panel.',
+            intro: 'The fee has been paid. Review the order in the admin panel.',
             rows: [
                 'Reference' => $order->reference,
                 'Card' => "{$order->card_name} ({$order->network->label()}, {$order->form->label()})",
                 'Fee' => '$'.number_format($order->fee, 2),
-                'Paid from' => LedgerAsset::from($order->paid_from)->label(),
+                'Paid with' => $order->paidFromLabel(),
                 'Customer' => "{$order->user->name} ({$order->user->email})",
             ],
             url: url('/admin/card-orders/'.$order->id),

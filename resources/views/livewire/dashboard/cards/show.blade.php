@@ -1,7 +1,7 @@
 @php
     use App\Enums\CardOrderStatus;
     $status = $order->status;
-    $currentIndex = array_search($status, $journey, true);
+    $currentIndex = $status->isUnpaid() ? 0 : array_search($status, $journey, true);
 @endphp
 
 <div class="ic-page">
@@ -43,6 +43,133 @@
         </div>
 
         <div class="ic-detail__side">
+            @if ($unpaid)
+                @php $polling = $payment && ! $payment->isExpired() && ! $changingCoin; @endphp
+                <div class="ic-panel ic-pay" @if ($polling) wire:poll.5s="checkPayment" @endif>
+                    @if ($payment && ! $needsCoin)
+                        <div class="ic-pay__head"
+                             x-data="{ left: {{ (int) max(0, now()->diffInSeconds($payment->expires_at, false)) }}, get label() { const m = Math.floor(this.left / 60), s = this.left % 60; return m + ':' + String(s).padStart(2, '0'); } }"
+                             x-init="const t = setInterval(() => { if (left > 0) left--; else { clearInterval(t); $wire.$refresh(); } }, 1000)">
+                            <div>
+                                <p class="ic-eyebrow">Step 1 of 2 · Payment</p>
+                                <h2 class="ic-h4">Complete your payment</h2>
+                            </div>
+                            @if ($payment->stage() === 1 && ! $payment->isPartial())
+                                <span class="ic-timer" :class="left < 120 && 'is-low'"><iconify-icon icon="solar:clock-circle-linear"></iconify-icon><span x-text="label"></span></span>
+                            @endif
+                        </div>
+
+                        <ol class="ic-paysteps">
+                            @foreach (['Send payment', 'Confirming', 'Received'] as $i => $label)
+                                <li @class(['is-done' => $payment->stage() > $i + 1, 'is-current' => $payment->stage() === $i + 1])>
+                                    <span>
+                                        @if ($payment->stage() > $i + 1)
+                                            <iconify-icon icon="solar:check-read-linear"></iconify-icon>
+                                        @else
+                                            {{ $i + 1 }}
+                                        @endif
+                                    </span>
+                                    <b>{{ $label }}</b>
+                                </li>
+                            @endforeach
+                        </ol>
+
+                        @if ($payment->isPartial())
+                            <div class="ic-banner ic-banner--warn">
+                                <iconify-icon icon="solar:danger-triangle-bold" class="text-xl"></iconify-icon>
+                                <p>We received less than required. Send the remaining <strong class="ic-mono">{{ rtrim(rtrim(number_format($payment->remainingCrypto(), 8), '0'), '.') }} {{ $payment->coin() }}</strong> to the same address, or contact support.</p>
+                            </div>
+                        @elseif ($payment->stage() === 2)
+                            <div class="ic-banner ic-banner--info">
+                                <span class="ic-spin"></span>
+                                <p>Payment detected. Waiting for blockchain confirmations, this usually takes a few minutes. You can leave this page.</p>
+                            </div>
+                        @endif
+
+                        @if ($payment->stage() === 1 || $payment->isPartial())
+                            <div class="ic-pay__amount" x-data="{ copied: false }">
+                                <small>Send exactly</small>
+                                <button type="button" class="ic-copy ic-pay__big" x-on:click="navigator.clipboard.writeText('{{ rtrim(rtrim(number_format((float) $payment->pay_amount, 8, '.', ''), '0'), '.') }}'); copied = true; setTimeout(() => copied = false, 1500)">
+                                    <span class="ic-mono">{{ rtrim(rtrim(number_format((float) $payment->pay_amount, 8, '.', ''), '0'), '.') }}</span>
+                                    <b>{{ $payment->coin() }}</b>
+                                    <iconify-icon :icon="copied ? 'solar:check-circle-bold' : 'solar:copy-linear'"></iconify-icon>
+                                </button>
+                                <small>≈ ${{ number_format($payment->price_amount, 2) }} · network fees are on you</small>
+                            </div>
+
+                            <div class="ic-pay__wallet">
+                                @if ($qr)
+                                    <div class="ic-qr"><img src="{{ $qr }}" alt="Payment address QR code"></div>
+                                @endif
+                                <div class="ic-pay__address" x-data="{ copied: false }">
+                                    <small>To this {{ $payment->coin() }} address</small>
+                                    <p class="ic-mono">{{ $payment->pay_address }}</p>
+                                    <button type="button" class="ic-btn ic-btn--ghost ic-btn--sm" x-on:click="navigator.clipboard.writeText('{{ $payment->pay_address }}'); copied = true; setTimeout(() => copied = false, 1500)">
+                                        <iconify-icon :icon="copied ? 'solar:check-circle-bold' : 'solar:copy-linear'"></iconify-icon>
+                                        <span x-text="copied ? 'Copied' : 'Copy address'"></span>
+                                    </button>
+                                    @if ($payment->payin_extra_id)
+                                        <small class="ic-warn-text">Memo / tag (required): <span class="ic-mono">{{ $payment->payin_extra_id }}</span></small>
+                                    @endif
+                                </div>
+                            </div>
+
+                            <ul class="ic-pay__tips">
+                                <li><iconify-icon icon="solar:info-circle-linear"></iconify-icon>Send only {{ $payment->coin() }}. Other coins or networks will be lost.</li>
+                                <li><iconify-icon icon="solar:refresh-linear"></iconify-icon>This page updates by itself. We also notify you when the payment lands.</li>
+                            </ul>
+
+                            @if ($payment->stage() === 1 && (float) $payment->actually_paid <= 0)
+                                <button type="button" class="ic-link" wire:click="$set('changingCoin', true)"><iconify-icon icon="solar:refresh-circle-linear"></iconify-icon>Pay with a different coin</button>
+                            @endif
+                        @endif
+                    @else
+                        <div>
+                            @if ($payment && ! $changingCoin)
+                                <p class="ic-eyebrow">Payment window closed</p>
+                                <h2 class="ic-h4">Start a new payment</h2>
+                                <p class="ic-muted">Nothing was received for the last payment. Pick a coin to get a fresh address and amount. If you already sent crypto to the old address, don't worry: it is still tracked and lands in your main balance or completes this order.</p>
+                            @else
+                                <p class="ic-eyebrow">Payment</p>
+                                <h2 class="ic-h4">Choose a coin</h2>
+                                <p class="ic-muted">You'll get the exact amount and a wallet address for ${{ number_format($order->fee, 2) }}.</p>
+                            @endif
+                        </div>
+
+                        @if (empty($coins))
+                            <div class="ic-banner ic-banner--warn">
+                                <iconify-icon icon="solar:danger-triangle-bold" class="text-xl"></iconify-icon>
+                                <p>Crypto payments are unavailable right now. Please try again in a few minutes.</p>
+                            </div>
+                        @else
+                            <div class="ic-coins">
+                                @foreach ($coins as $c)
+                                    <label @class(['ic-coin', 'is-selected' => $coin === $c['code']])>
+                                        <input type="radio" wire:model.live="coin" value="{{ $c['code'] }}" class="sr-only">
+                                        <iconify-icon icon="{{ $c['icon'] }}" class="ic-coin__icon"></iconify-icon>
+                                        <span class="ic-coin__body">
+                                            <strong>{{ $c['symbol'] }}</strong>
+                                            <small>{{ $c['network'] ?? $c['name'] }}</small>
+                                        </span>
+                                        <iconify-icon icon="solar:check-circle-bold" class="ic-coin__tick"></iconify-icon>
+                                    </label>
+                                @endforeach
+                            </div>
+                            @error('coin') <em class="ic-error">{{ $message }}</em> @enderror
+                            <button type="button" class="ic-btn ic-btn--shine ic-btn--block" wire:click="newPayment" wire:loading.attr="disabled" wire:target="newPayment">
+                                <span wire:loading.remove wire:target="newPayment">Get payment address</span>
+                                <span wire:loading wire:target="newPayment">Opening payment…</span>
+                            </button>
+                            @if ($changingCoin)
+                                <button type="button" class="ic-btn ic-btn--ghost ic-btn--block" wire:click="$set('changingCoin', false)">Keep current payment</button>
+                            @endif
+                        @endif
+                    @endif
+
+                    <p class="ic-secure"><iconify-icon icon="solar:shield-keyhole-bold"></iconify-icon>Secured by NOWPayments · Order {{ $order->reference }}</p>
+                </div>
+            @endif
+
             @if ($active)
                 <div class="ic-panel ic-balance">
                     <div class="ic-balance__head">
@@ -192,11 +319,16 @@
                         @php
                             $done = $currentIndex !== false && $i <= $currentIndex;
                             $time = $order->stepTime($step);
+                            $stepLabel = match ($step) {
+                                CardOrderStatus::AWAITING_PAYMENT => 'Pre-order placed',
+                                CardOrderStatus::PENDING => 'Paid · under review',
+                                default => $step->label(),
+                            };
                         @endphp
                         <li @class(['is-done' => $done, 'is-current' => $i === $currentIndex, 'is-bad' => $step->isClosed()])>
                             <span class="ic-timeline__dot"></span>
                             <div>
-                                <p>{{ $step === CardOrderStatus::PENDING ? 'Pre-order placed' : $step->label() }}</p>
+                                <p>{{ $stepLabel }}</p>
                                 <small>{{ $done && $time ? $time->format('d M Y, H:i') : 'Waiting' }}</small>
                             </div>
                         </li>
@@ -213,20 +345,26 @@
                     @if ($order->isPhysical())
                         <div><dt>Deliver to</dt><dd>{{ $order->shippingAddress() }}</dd></div>
                     @endif
-                    <div><dt>Paid from</dt><dd>{{ \App\Enums\LedgerAsset::from($order->paid_from)->label() }}</dd></div>
+                    <div><dt>Payment</dt><dd>{{ $order->isPaid() ? $order->paidFromLabel().' · '.$order->paid_at->format('d M Y, H:i') : 'Not paid yet' }}</dd></div>
                     <div class="ic-review__total"><dt>Pre-order fee</dt><dd>${{ number_format($order->fee, 2) }}</dd></div>
                     @if ($order->refunded_at)
-                        <div><dt>Refunded</dt><dd class="ic-good">${{ number_format($order->fee, 2) }} · {{ $order->refunded_at->format('d M Y') }}</dd></div>
+                        <div><dt>Refunded</dt><dd class="ic-good">${{ number_format($order->fee, 2) }} to {{ strtolower($order->refundAsset()->label()) }} · {{ $order->refunded_at->format('d M Y') }}</dd></div>
                     @endif
                 </dl>
             </div>
 
             @if ($canCancel)
                 <div class="ic-panel ic-panel--quiet" x-data="{ confirm: false }">
-                    <p class="ic-muted">Changed your mind? You can cancel while your pre-order is {{ strtolower($status->label()) }} and get the full fee back.</p>
+                    <p class="ic-muted">
+                        @if ($unpaid)
+                            Not going ahead? Cancel this pre-order. If any crypto already reached us, it is added to your main balance.
+                        @else
+                            Changed your mind? You can cancel while your pre-order is {{ strtolower($status->label()) }} and get the full fee back to your main balance.
+                        @endif
+                    </p>
                     <button type="button" class="ic-btn ic-btn--danger ic-btn--block" x-show="!confirm" x-on:click="confirm = true">Cancel pre-order</button>
                     <div x-show="confirm" x-cloak class="ic-confirm">
-                        <p>Cancel and refund ${{ number_format($order->fee, 2) }}?</p>
+                        <p>{{ $unpaid ? 'Cancel this pre-order?' : 'Cancel and refund $'.number_format($order->fee, 2).'?' }}</p>
                         <div>
                             <button type="button" class="ic-btn ic-btn--ghost" x-on:click="confirm = false">Keep it</button>
                             <button type="button" class="ic-btn ic-btn--danger" wire:click="cancel" wire:loading.attr="disabled">Yes, cancel</button>

@@ -57,70 +57,7 @@
                                             <li><a href="#">CIN</a></li>
                                         </ul>
                                     </li> -->
-                                    <li class="header-lang" id="invorLangSwitcher" style="position:relative;">
-                                        <div class="invora-lang-trigger" id="invorLangTrigger" style="display: none">
-                                            <span class="invora-lang-flag" id="invorLangFlag">🇬🇧</span>
-                                            <span class="invora-lang-code" id="invorLangCode">ENG</span>
-                                            <svg class="invora-lang-chevron" viewBox="0 0 16 16" fill="none">
-                                                <path d="M4 6l4 4 4-4" stroke="rgba(255,255,255,0.6)" stroke-width="1.5"
-                                                    stroke-linecap="round" stroke-linejoin="round" />
-                                            </svg>
-                                        </div>
-                                        <div class="invora-lang-dropdown" id="invorLangDropdown" style="display: none">
-                                            <div class="invora-lang-dropdown-header">Select Language</div>
-                                            <div class="invora-lang-option active" data-flag="🇬🇧" data-code="ENG"
-                                                data-gt="en">
-                                                <span class="invora-lang-emoji">🇬🇧</span>
-                                                <div>
-                                                    <div class="invora-lang-name">English</div>
-                                                    <div class="invora-lang-native">English</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                            <div class="invora-lang-option" data-flag="🇩🇪" data-code="DEU"
-                                                data-gt="de">
-                                                <span class="invora-lang-emoji">🇩🇪</span>
-                                                <div>
-                                                    <div class="invora-lang-name">German</div>
-                                                    <div class="invora-lang-native">Deutsch</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                            <div class="invora-lang-option" data-flag="🇷🇺" data-code="RUS"
-                                                data-gt="ru">
-                                                <span class="invora-lang-emoji">🇷🇺</span>
-                                                <div>
-                                                    <div class="invora-lang-name">Russian</div>
-                                                    <div class="invora-lang-native">Русский</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                            <div class="invora-lang-divider"></div>
-                                            <div class="invora-lang-option" data-flag="🇬🇷" data-code="ELL"
-                                                data-gt="el">
-                                                <span class="invora-lang-emoji">🇬🇷</span>
-                                                <div>
-                                                    <div class="invora-lang-name">Greek</div>
-                                                    <div class="invora-lang-native">Ελληνικά</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                        </div>
-                                        <!-- Hidden Google Translate element -->
-                                        <div id="google_translate_element"></div>
-                                    </li>
+                                    <li class="header-lang" style="position:relative;"><x-invora.language-switcher /></li>
                                     <li class="header-btn"><a href="{{ route('login') }}" class="btn">Login</a></li>
                                 </ul>
                             </div>
@@ -142,70 +79,7 @@
                             </div>
                             <div style="padding: 0px 10px; margin-top: 20px;">
                                 <ul>
-                                    <li class="header-lang" id="invorLangSwitcherMobile" style="position:relative;">
-                                        <div class="invora-lang-trigger" id="invorLangTriggerMobile" style="display: none">
-                                            <span class="invora-lang-flag" id="invorLangFlag">🇬🇧</span>
-                                            <span class="invora-lang-code" id="invorLangCode">ENG</span>
-                                            <svg class="invora-lang-chevron" viewBox="0 0 16 16" fill="none">
-                                                <path d="M4 6l4 4 4-4" stroke="rgba(255,255,255,0.6)" stroke-width="1.5"
-                                                    stroke-linecap="round" stroke-linejoin="round" />
-                                            </svg>
-                                        </div>
-                                        <div class="invora-lang-dropdown" id="invorLangDropdownMobile" style="display: none">
-                                            <div class="invora-lang-dropdown-header">Select Language</div>
-                                            <div class="invora-lang-option active" data-flag="🇬🇧" data-code="ENG"
-                                                data-gt="en">
-                                                <span class="invora-lang-emoji">🇬🇧</span>
-                                                <div>
-                                                    <div class="invora-lang-name">English</div>
-                                                    <div class="invora-lang-native">English</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                            <div class="invora-lang-option" data-flag="🇩🇪" data-code="DEU"
-                                                data-gt="de">
-                                                <span class="invora-lang-emoji">🇩🇪</span>
-                                                <div>
-                                                    <div class="invora-lang-name">German</div>
-                                                    <div class="invora-lang-native">Deutsch</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                            <div class="invora-lang-option" data-flag="🇷🇺" data-code="RUS"
-                                                data-gt="ru">
-                                                <span class="invora-lang-emoji">🇷🇺</span>
-                                                <div>
-                                                    <div class="invora-lang-name">Russian</div>
-                                                    <div class="invora-lang-native">Русский</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                            <div class="invora-lang-divider"></div>
-                                            <div class="invora-lang-option" data-flag="🇬🇷" data-code="ELL"
-                                                data-gt="el">
-                                                <span class="invora-lang-emoji">🇬🇷</span>
-                                                <div>
-                                                    <div class="invora-lang-name">Greek</div>
-                                                    <div class="invora-lang-native">Ελληνικά</div>
-                                                </div>
-                                                <svg class="invora-lang-check" viewBox="0 0 16 16" fill="none">
-                                                    <path d="M3 8l3.5 3.5L13 4.5" stroke="currentColor" stroke-width="2"
-                                                        stroke-linecap="round" stroke-linejoin="round" />
-                                                </svg>
-                                            </div>
-                                        </div>
-                                        <!-- Hidden Google Translate element -->
-                                        <div id="google_translate_element_mobile"></div>
-                                    </li>
+                                    <li class="header-lang" style="position:relative;"><x-invora.language-switcher align="left" /></li>
                                 </ul>
                             </div>
                             <div class="social-links">

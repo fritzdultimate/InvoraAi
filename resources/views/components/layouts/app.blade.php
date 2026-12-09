@@ -137,6 +137,7 @@
             
         </main>
         
+        <x-invora.translate-scripts />
         @include('components.layouts.app.general-scripts')
         @livewireScripts
         @fluxScripts

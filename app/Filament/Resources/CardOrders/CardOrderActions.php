@@ -6,6 +6,7 @@ use App\Enums\CardOrderStatus;
 use App\Models\CardOrder;
 use App\Services\Card\CardOrderException;
 use App\Services\Card\CardOrderService;
+use App\Services\Card\CardPaymentService;
 use App\Services\Card\CardWalletService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\Radio;
@@ -50,7 +51,7 @@ class CardOrderActions
                     Toggle::make('refund_fee')
                         ->label(fn (CardOrder $record) => 'Refund the pre-order fee ($'.number_format($record->fee, 2).')')
                         ->default(false)
-                        ->visible(fn (CardOrder $record) => ! $record->refunded_at && $record->status !== CardOrderStatus::ACTIVE),
+                        ->visible(fn (CardOrder $record) => $record->isPaid() && ! $record->refunded_at && $record->status !== CardOrderStatus::ACTIVE),
                     Textarea::make('message')->label('Message to customer (optional)')->rows(2),
                 ])
                 ->action(function (array $data, CardOrder $record) {
@@ -98,6 +99,37 @@ class CardOrderActions
     protected static function workflow(): array
     {
         return [
+            Action::make('check_payment')
+                ->label('Check payment')
+                ->icon('heroicon-o-arrow-path')
+                ->color('info')
+                ->visible(fn (CardOrder $record) => $record->status->isUnpaid() && $record->latestPayment)
+                ->action(function (CardOrder $record) {
+                    $payment = app(CardPaymentService::class)->refresh($record->latestPayment, true);
+                    $record->refresh();
+
+                    Notification::make()
+                        ->title($record->isPaid() ? 'Paid. The order is now under review.' : 'Payment status: '.$payment->statusLabel())
+                        ->body($payment->received_usd > 0 ? 'Received so far: $'.number_format($payment->received_usd, 2) : null)
+                        ->{$record->isPaid() ? 'success' : 'info'}()
+                        ->send();
+                }),
+
+            Action::make('mark_paid')
+                ->label('Mark as paid')
+                ->icon('heroicon-o-banknotes')
+                ->color('success')
+                ->visible(fn (CardOrder $record) => $record->status->isUnpaid() && ! $record->isPaid())
+                ->requiresConfirmation()
+                ->modalDescription('Use this only after confirming the payment yourself (for example on the NOWPayments dashboard). The order moves to review.')
+                ->schema([
+                    TextInput::make('note')->label('How was it confirmed?')->required()->maxLength(200)->placeholder('Checked NOWPayments, tx 0xabc…'),
+                ])
+                ->action(fn (array $data, CardOrder $record) => self::run(
+                    fn () => app(CardPaymentService::class)->markPaid($record, $data['note']),
+                    'Marked as paid'
+                )),
+
             self::step(CardOrderStatus::APPROVED, 'Approve', 'heroicon-o-check-badge', 'success'),
             self::step(CardOrderStatus::PROCESSING, 'Start production', 'heroicon-o-cog-6-tooth', 'info'),
 
@@ -134,12 +166,14 @@ class CardOrderActions
                 )),
 
             Action::make('reject')
-                ->label('Reject & refund')
+                ->label(fn (CardOrder $record) => $record->isPaid() ? 'Reject & refund' : 'Reject')
                 ->icon('heroicon-o-x-circle')
                 ->color('danger')
                 ->visible(fn (CardOrder $record) => $record->status->isOpen())
                 ->requiresConfirmation()
-                ->modalDescription(fn (CardOrder $record) => '$'.number_format($record->fee, 2).' goes back to the customer\'s balance. This cannot be undone.')
+                ->modalDescription(fn (CardOrder $record) => $record->isPaid()
+                    ? '$'.number_format($record->fee, 2).' goes back to the customer\'s '.strtolower($record->refundAsset()->label()).'. This cannot be undone.'
+                    : 'The fee was not paid, so nothing is refunded. Any part payment received goes to the customer\'s main balance.')
                 ->schema([
                     Textarea::make('reason')->label('Reason shown to the customer')->required()->rows(3)->maxLength(500),
                 ])

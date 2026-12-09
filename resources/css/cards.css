@@ -426,8 +426,61 @@
 .ic-txns__amount p { font-weight: 700; font-size: 14px; }
 .ic-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
+/* ---------- crypto payment ---------- */
+button.ic-link { border: 0; background: none; padding: 0; cursor: pointer; }
+.ic-warn-text { color: #fcd34d; }
+.ic-secure { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ic-muted); }
+.ic-secure iconify-icon { color: var(--ic-good); font-size: 15px; }
+
+.ic-coins { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ic-coin { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--ic-line-2); background: rgba(255, 255, 255, .02); cursor: pointer; transition: border-color .15s, background .15s, transform .15s; }
+.ic-coin:hover { border-color: rgba(129, 140, 248, .5); transform: translateY(-1px); }
+.ic-coin.is-selected { border-color: var(--ic-accent); background: rgba(99, 102, 241, .1); box-shadow: inset 0 0 0 1px var(--ic-accent); }
+.ic-coin__icon { font-size: 28px; flex-shrink: 0; }
+.ic-coin__body { display: grid; min-width: 0; }
+.ic-coin__body strong { font-size: 14px; }
+.ic-coin__body small { font-size: 11.5px; color: var(--ic-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ic-coin__tick { position: absolute; top: 8px; right: 8px; font-size: 16px; color: var(--ic-accent-2); opacity: 0; transform: scale(.6); transition: .15s; }
+.ic-coin.is-selected .ic-coin__tick { opacity: 1; transform: scale(1); }
+
+.ic-pay { border-color: rgba(129, 140, 248, .3); background: linear-gradient(170deg, rgba(99, 102, 241, .13), rgba(255, 255, 255, .02) 55%); }
+.ic-pay__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.ic-timer { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--ic-text); background: rgba(255, 255, 255, .06); border: 1px solid var(--ic-line-2); }
+.ic-timer.is-low { color: #fca5a5; border-color: rgba(239, 68, 68, .4); background: rgba(239, 68, 68, .1); }
+
+.ic-paysteps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.ic-paysteps li { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; }
+.ic-paysteps li:not(:last-child)::after { content: ''; position: absolute; top: 14px; left: calc(50% + 18px); right: calc(-50% + 18px); height: 2px; background: var(--ic-line-2); }
+.ic-paysteps li.is-done:not(:last-child)::after { background: var(--ic-accent); }
+.ic-paysteps span { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; font-size: 12.5px; font-weight: 700; color: var(--ic-muted); border: 2px solid var(--ic-line-2); background: #0b0f1a; }
+.ic-paysteps .is-done span { color: #fff; border-color: var(--ic-accent); background: var(--ic-accent); }
+.ic-paysteps .is-current span { color: #fff; border-color: var(--ic-accent); box-shadow: 0 0 0 5px rgba(99, 102, 241, .2); animation: icPulseRing 1.8s infinite; }
+.ic-paysteps b { font-size: 12px; font-weight: 600; color: var(--ic-muted); }
+.ic-paysteps .is-current b, .ic-paysteps .is-done b { color: var(--ic-text); }
+@keyframes icPulseRing { 0%, 100% { box-shadow: 0 0 0 4px rgba(99, 102, 241, .25); } 50% { box-shadow: 0 0 0 8px rgba(99, 102, 241, .05); } }
+
+.ic-pay__amount { display: grid; justify-items: center; gap: 4px; padding: 16px; border-radius: 16px; background: rgba(0, 0, 0, .25); border: 1px solid var(--ic-line); text-align: center; }
+.ic-pay__amount small { font-size: 12px; color: var(--ic-muted); }
+.ic-copy { border: 0; background: none; color: inherit; cursor: pointer; }
+.ic-pay__big { display: inline-flex; align-items: baseline; gap: 8px; flex-wrap: wrap; justify-content: center; font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.ic-pay__big b { font-size: 15px; color: var(--ic-accent-2); }
+.ic-pay__big iconify-icon { font-size: 17px; color: var(--ic-muted); align-self: center; }
+
+.ic-pay__wallet { display: grid; gap: 14px; justify-items: center; }
+.ic-qr { padding: 10px; border-radius: 16px; background: #fff; box-shadow: 0 18px 40px -20px rgba(99, 102, 241, .7); }
+.ic-qr img { display: block; width: 168px; height: 168px; }
+.ic-pay__address { width: 100%; display: grid; gap: 8px; justify-items: center; text-align: center; }
+.ic-pay__address small { font-size: 12px; color: var(--ic-muted); }
+.ic-pay__address p { width: 100%; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .04); border: 1px dashed var(--ic-line-2); font-size: 13px; word-break: break-all; }
+.ic-pay__tips { display: grid; gap: 6px; }
+.ic-pay__tips li { display: flex; gap: 8px; font-size: 12.5px; color: var(--ic-muted); line-height: 1.45; }
+.ic-pay__tips iconify-icon { flex-shrink: 0; font-size: 15px; margin-top: 1px; }
+
 /* ---------- larger screens ---------- */
 @media (min-width: 640px) {
+    .ic-coins { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .ic-pay__wallet { grid-template-columns: auto 1fr; align-items: center; justify-items: stretch; }
+    .ic-pay__address { justify-items: start; text-align: left; }
     .ic-hero { padding: 40px 34px 20px; }
     .ic-hero__cta .ic-btn { flex: 0 0 auto; }
     .ic-stage { height: 340px; }

@@ -49,6 +49,9 @@ class BotInvestmentsTable {
                     ->label('Bot')
                     ->badge()
                     ->color('info')
+                    ->description(fn (BotInvestment $record) => $record->moved_at
+                        ? 'Moved from ' . ($record->movedFromBot?->name ?? 'another bot') . ' on ' . $record->moved_at->format('M d, Y')
+                        : null)
                     ->sortable(),
 
                 TextColumn::make('capital')

@@ -75,6 +75,8 @@ Route::get('/account/funding-rates', FundingRatesPage::class)->name('funding.liv
 
     Route::get('/ranking', Ranking::class)->name('ranking');
 
+    Route::get('/guides', \App\Livewire\Dashboard\Guides::class)->name('dashboard.guides');
+
     Route::get('/cards', CardsIndex::class)->name('cards');
     Route::get('/cards/{order:reference}', CardOrderShow::class)->name('cards.order');
 
