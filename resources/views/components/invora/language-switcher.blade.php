@@ -15,12 +15,14 @@
 
     <div class="ivl-panel ivl-{{ $align }}" data-ivl-panel role="menu" hidden>
         <p class="ivl-head">Language</p>
+        <div class="ivl-list">
         @foreach ($languages as $code => [$name, $short])
             <button type="button" class="ivl-item" role="menuitem" data-ivl-lang="{{ $code }}" data-ivl-short="{{ $short }}">
                 <span>{{ $name }}</span>
                 <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>
             </button>
         @endforeach
+        </div>
         <p class="ivl-note">Automatic translation. Wording may not be exact.</p>
     </div>
 </div>
@@ -33,13 +35,14 @@
     .ivl-btn:hover,.ivl.is-open .ivl-btn{color:#fff;border-color:rgba(0,176,139,.55);background:rgba(0,176,139,.08)}
     .ivl-chev{opacity:.6;transition:transform .2s}
     .ivl.is-open .ivl-chev{transform:rotate(180deg)}
-    .ivl-panel{position:absolute;top:calc(100% + 10px);z-index:10000;width:220px;padding:8px;border-radius:14px;text-align:left;
+    .ivl-panel{position:absolute;top:calc(100% + 10px);z-index:10000;width:230px;padding:8px;border-radius:14px;text-align:left;
         background:rgba(6,16,28,.98);border:1px solid rgba(0,176,139,.28);box-shadow:0 22px 50px rgba(0,0,0,.55);
         backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);animation:ivlIn .15s ease}
     .ivl-panel[hidden]{display:none}
     .ivl-right{right:0}
     .ivl-left{left:0}
     @keyframes ivlIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+    .ivl-list{max-height:min(320px,55vh);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(0,176,139,.4) transparent}
     .ivl-head{margin:0;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:#6f8597;padding:6px 10px 8px}
     .ivl-item{display:flex;align-items:center;justify-content:space-between;width:100%;padding:9px 10px;border-radius:9px;border:0;
         background:none;color:#cfdbe6;font-size:13.5px;text-align:left;cursor:pointer;transition:background .15s}
