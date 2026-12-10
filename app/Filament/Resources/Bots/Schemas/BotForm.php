@@ -30,6 +30,8 @@ class BotForm
                         ->unique(ignoreRecord: true),
 
                     Textarea::make('description')
+                        ->rows(4)
+                        ->helperText('Shown on the public Trading bots page: each line becomes a bullet (up to 4). Leave empty to show the bot\'s lock-up and payout terms instead.')
                         ->columnSpanFull(),
 
                     Toggle::make('is_active')

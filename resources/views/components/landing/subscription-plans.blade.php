@@ -1,52 +1,39 @@
 @props(['showFooterNote' => true])
 
-{{-- Invora trading bot tiers: member cost, daily yield target, capital required --}}
-                @php
-                    $plans = [
-                        [
-                            'id' => 212,
-            'name' => 'Invora Smart Bot',
-            'image' => 'assets/images/bot/invora-smart-bot.png',
-            'member_tier_cost' => '$25 / 3 months',
-            'daily_yield' => 'Up to 0.70% daily',
-            'capital_required' => '$299',
-                            'popular' => false,
-                            'features' => [
-                'Market-neutral systematic execution',
+{{-- Invora trading bot tiers, read live from the bots the admin manages (same data as the dashboard) --}}
+@php
+    $bots = \App\Models\Bot::where('is_active', true)->withCount('licenses')->orderBy('price')->get();
+    // "Most popular" = the bot with the most licenses, when there is a clear leader
+    $popularId = $bots->count() > 1 && $bots->max('licenses_count') > 0 ? $bots->sortByDesc('licenses_count')->first()->id : null;
+
+    $duration = function (int $days) {
+        if ($days > 0 && $days % 365 === 0) return $days === 365 ? 'annual' : ($days / 365) . ' years';
+        if ($days > 0 && $days % 30 === 0) return ($days / 30) . ' ' . str('month')->plural($days / 30);
+
+        return $days . ' days';
+    };
+
+    $plans = $bots->map(function ($bot) use ($popularId, $duration) {
+        $image = 'assets/images/bot/' . $bot->slug . '.png';
+        $lines = collect(preg_split('/\r\n|\n|\r/', (string) $bot->description))->map(fn ($l) => trim(preg_replace('/^[\s\-\*•]+/u', '', $l)))->filter()->values();
+        $hours = (int) $bot->payout_interval_hours;
+
+        return [
+            'name' => $bot->name,
+            'image' => file_exists(public_path($image)) ? $image : 'assets/images/bot/invora-smart-bot.png',
+            'member_tier_cost' => '$' . number_format((float) $bot->price, (float) $bot->price == floor((float) $bot->price) ? 0 : 2) . ' / ' . $duration((int) $bot->license_duration_days),
+            'daily_yield' => 'Up to ' . number_format((float) $bot->daily_return_percent, 2) . '% daily',
+            'capital_required' => '$' . number_format((float) $bot->min_amount),
+            'popular' => $bot->id === $popularId,
+            // the admin's description lines when written, otherwise the bot's own terms
+            'features' => $lines->isNotEmpty() ? $lines->take(4)->all() : [
+                'Capital locked ' . $bot->lock_days . ' days, then returned to you',
+                'Profit paid every ' . ($hours % 24 === 0 ? ($hours === 24 ? 'day' : ($hours / 24) . ' days') : $hours . ' hours'),
                 'Dashboard access & performance visibility',
-                'Suited for smaller allocations',
-                            ],
-                        ],
-                        [
-                            'id' => 432,
-            'name' => 'Invora Brilliant Bot',
-            'image' => 'assets/images/bot/invora-brilliant-bot.png',
-            'member_tier_cost' => '$50 / 6 months',
-            'daily_yield' => 'Up to 1.10% daily',
-            'capital_required' => '$4,999',
-                            'popular' => true,
-                            'features' => [
-                'Higher tier funding-yield focus',
-                'Priority execution profile vs Smart',
-                'Extended membership window',
-                            ],
-                        ],
-                        [
-                            'id' => 4934,
-            'name' => 'Invora Genius Bot',
-            'image' => 'assets/images/bot/invora-genius-bot.png',
-            'member_tier_cost' => '$100 / annual',
-            'daily_yield' => 'Up to 1.30% daily',
-            'capital_required' => '$19,999',
-                            'popular' => false,
-                            'features' => [
-                'Top-tier parameters & longest membership',
-                'Designed for larger capital deployment',
-                'Best for higher yields',
-                            ],
-                        ],
-                    ];
-                @endphp
+            ],
+        ];
+    });
+@endphp
 
 <style>
     .invora-plans-area {
