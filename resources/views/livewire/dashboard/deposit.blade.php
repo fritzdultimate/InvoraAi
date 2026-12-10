@@ -121,6 +121,45 @@
                         Minimum deposit: $50
                     </div>
 
+                    @php
+                        $match = \App\Services\Bonus\MatchingBonus::settings();
+                        $showMatch = $match['show_on_deposit']
+                            && \App\Services\Bonus\MatchingBonus::status($match) === 'live'
+                            && \App\Services\Bonus\MatchingBonus::eligible(auth()->user(), $match);
+                    @endphp
+                    @if ($showMatch)
+                        <div class="mdo"
+                             x-data="{
+                                amount: 0,
+                                tiers: @js(collect($match['tiers'])->sortBy('above')->values()),
+                                min: {{ (float) $match['min_deposit'] }},
+                                cap: {{ (float) $match['max_bonus'] }},
+                                get pct() { let p = 0; this.tiers.forEach(t => { if (this.amount > +t.above) p = +t.percent; }); return this.amount >= this.min ? p : 0; },
+                                get bonus() { const b = this.amount * this.pct / 100; return this.cap > 0 ? Math.min(b, this.cap) : b; },
+                                money(v) { return '$' + v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); },
+                             }"
+                             x-on:input.document="if ($event.target.id === 'amountInput') amount = parseFloat($event.target.value.replace(/,/g, '')) || 0">
+                            <span class="mdo-icon"><i class="ri-gift-2-fill"></i></span>
+                            <div class="mdo-body">
+                                <strong>{{ $match['campaign_name'] ?: 'Matching deposit bonus' }} · up to {{ \App\Services\Bonus\MatchingBonus::pct(\App\Services\Bonus\MatchingBonus::maxPercent($match)) }}</strong>
+                                <span x-show="amount > 0 && pct > 0">You get <b x-text="pct + '%'"></b> matched: <b class="mdo-money" x-text="'+' + money(bonus)"></b> to your deposit bonus balance.</span>
+                                <span x-show="amount > 0 && pct === 0" x-cloak>{{ $match['min_deposit'] > 0 ? 'Deposit at least $' . number_format($match['min_deposit']) . ' to get the matching bonus.' : 'Increase the amount to get the matching bonus.' }}</span>
+                                <span x-show="amount <= 0">{{ \App\Services\Bonus\MatchingBonus::descriptionText($match) }}</span>
+                            </div>
+                        </div>
+
+                        <style>
+                            .mdo { display: flex; gap: 12px; align-items: flex-start; margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+                                background: linear-gradient(135deg, rgba(34, 197, 94, .1), rgba(0, 154, 118, .04)); border: 1px solid rgba(34, 197, 94, .3); }
+                            .mdo-icon { display: grid; place-items: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 10px;
+                                color: #04120c; background: linear-gradient(135deg, #22c55e, #009A76); font-size: 17px; }
+                            .mdo-body { display: grid; gap: 3px; font-size: 13px; line-height: 1.5; color: #a7b6c6; }
+                            .mdo-body strong { color: #e6edf3; font-size: 13.5px; }
+                            .mdo-body b { color: #e6edf3; }
+                            .mdo-money { color: #4ade80 !important; font-variant-numeric: tabular-nums; }
+                        </style>
+                    @endif
+
                     @error('amount')
                         <span class="invora-error">{{ $message }}</span>
                     @enderror

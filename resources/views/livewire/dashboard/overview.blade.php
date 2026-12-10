@@ -228,6 +228,7 @@
     @endif
 
     <livewire:dashboard.roi-promo-banner />
+    <livewire:dashboard.matching-bonus-banner />
 
     <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
 
