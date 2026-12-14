@@ -30,6 +30,7 @@ beforeEach(function () {
         'database/migrations/2026_03_27_184151_create_notifications_table.php',
         'database/migrations/2026_03_27_185352_create_notification_user_table.php',
         'database/migrations/2026_03_27_212334_add_seen_at_to_notifications.php',
+        'database/migrations/2026_10_27_200000_add_user_id_to_notifications.php',
         'database/migrations/2026_03_08_132738_create_kyc_verifications_table.php',
         'database/migrations/2026_10_19_100000_create_card_tables.php',
         'database/migrations/2026_12_08_150000_add_card_wallet.php',
