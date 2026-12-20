@@ -21,6 +21,10 @@ class EmailChange extends Component
     #[Locked]
     public string $pendingEmail = '';
 
+    // shown as a card inside the dashboard profile page instead of its own page
+    #[Locked]
+    public bool $embedded = false;
+
     public function mount(EmailChangeService $service): void
     {
         $active = $service->activeFor(Auth::user());

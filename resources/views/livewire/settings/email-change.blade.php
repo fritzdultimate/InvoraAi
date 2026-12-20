@@ -1,6 +1,8 @@
-<div class="invora-email-wrapper">
+<div class="invora-email-wrapper {{ $embedded ? 'is-embedded' : '' }}">
     <style>
         .invora-email-wrapper { max-width: 640px; margin: 0 auto; }
+        .invora-email-wrapper.is-embedded { max-width: none; margin: 0; }
+        .invora-email-wrapper.is-embedded .invora-email-current { margin-top: 0; }
         .invora-email-back {
             display: inline-flex; align-items: center; gap: .35rem;
             font-size: .85rem; color: var(--text-secondary, #94a3b8);
@@ -39,27 +41,35 @@
             border-radius: 10px; padding: .7rem .9rem; font-size: .82rem; line-height: 1.6; margin-bottom: 1.1rem;
         }
         .invora-email-actions { display: flex; gap: .6rem; align-items: center; }
-        .invora-btn-primary {
+        .invora-email-wrapper .invora-btn-primary {
             background: linear-gradient(135deg,#009A76,#22c55e); color: #fff; border: none;
             padding: .75rem 1.4rem; border-radius: 10px; font-size: .9rem; font-weight: 600; cursor: pointer;
         }
-        .invora-btn-primary:hover { opacity: .92; }
-        .invora-btn-ghost {
+        .invora-email-wrapper .invora-btn-primary:hover { opacity: .92; }
+        .invora-email-wrapper .invora-btn-ghost {
             background: transparent; color: var(--text-secondary, #94a3b8);
             border: 1px solid rgba(148,163,184,.2); padding: .75rem 1.1rem; border-radius: 10px;
             font-size: .9rem; cursor: pointer;
         }
     </style>
 
-    <a href="{{ route('settings') }}" class="invora-email-back" wire:navigate>
-        <i class="ri-arrow-left-line"></i> Back to settings
-    </a>
+    @unless ($embedded)
+        <a href="{{ route('settings') }}" class="invora-email-back" wire:navigate>
+            <i class="ri-arrow-left-line"></i> Back to settings
+        </a>
+    @endunless
 
-    <div class="invora-email-card">
-        <div class="invora-email-head">
-            <h3>Email Address</h3>
-            <p>Change the email address on your account</p>
-        </div>
+    <div class="{{ $embedded ? 'invora-card mt-4' : 'invora-email-card' }}" id="change-email">
+        @if ($embedded)
+            <div class="invora-card-header">
+                <i class="ri-mail-settings-line"></i> Email Address
+            </div>
+        @else
+            <div class="invora-email-head">
+                <h3>Email Address</h3>
+                <p>Change the email address on your account</p>
+            </div>
+        @endif
 
         @if (session('email-change-status'))
             <div class="invora-email-flash" style="margin-top:1.1rem;">{{ session('email-change-status') }}</div>

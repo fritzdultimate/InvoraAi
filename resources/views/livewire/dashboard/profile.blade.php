@@ -218,6 +218,7 @@
                     <div class="invora-input">
                         <label>Email</label>
                         <input type="email" value="{{ auth()->user()->email }}" disabled>
+                        <small class="text-gray-400"><a href="#change-email" style="color:#22c55e;">Change email</a></small>
                     </div>
 
                     <div class="invora-input full">
@@ -241,6 +242,9 @@
                     <span class="spinner" wire:loading wire:target="updateChanges"></span>
                 </button>
             </div>
+
+            <!-- EMAIL -->
+            <livewire:settings.email-change embedded />
 
             <!-- SECURITY -->
             <div class="invora-card mt-4">
