@@ -245,61 +245,108 @@
             </div>
         @endif
 
-        <!-- ACTION -->
-        @if($investment->status->value !== 'termination_requested' && !$investment->isMatured())
-            <button 
-                wire:click="confirmTerminate" 
-                class="invora-danger"
-                wire:loading.attr="disabled"
-                wire:target="confirmTerminate"
-            >
-                <span wire:loading.remove wire:target="confirmTerminate">
-                    Request Terminate
-                </span>
-
-                <span wire:loading wire:target="confirmTerminate" class="btn-loader">
-                    <span class="spinner"></span>
-                    Processing...
-                </span>
-            </button>
-        @endif
-
-        @if($confirmingTerminate)
-            <div class="invora-confirm">
-
-                <div class="confirm-box" style="background-color: var(--bg-card)">
-                    <h4 style="font-size: 20px; color: var(--text-primary)">Terminate Investment?</h4>
-
-                    <p style="font-size: 14px; color: var(--text-secondary)">
-                        You will lose a penalty fee once approved. This action cannot be undone.
-                    </p>
-
-                    <div class="confirm-actions">
-                        <button wire:click="$set('confirmingTerminate', false)" style="font-size: 14px;">
-                            Cancel
-                        </button>
-
-                        <button 
-                            wire:click="terminateInvestmentConfirmed" 
-                            class="danger text-gray-600" 
-                            style="font-size: 14px;"
-                            wire:loading.attr="disabled"
-                            wire:target="terminateInvestmentConfirmed"
-                        >
-                            <span wire:loading.remove wire:target="terminateInvestmentConfirmed">
-                                Yes, Continue
-                            </span>
-
-                            <span wire:loading wire:target="terminateInvestmentConfirmed" class="btn-loader">
-                                <span class="spinner"></span>
-                            </span>
-                        </button>
-                    </div>
-
+        <!-- END EARLY -->
+        @if($canTerminate)
+            <div class="end-early">
+                <div>
+                    <strong>End this investment early</strong>
+                    <p>A {{ $exit['percent'] }}% fee applies if you stop before {{ $investment->matures_at->format('M d, Y') }}.</p>
                 </div>
 
+                <button type="button" wire:click="confirmTerminate" wire:loading.attr="disabled" wire:target="confirmTerminate">
+                    Request termination
+                </button>
             </div>
         @endif
+
+        @if($canTerminate && $terminateStep > 0)
+            <div class="end-modal" wire:key="end-modal-{{ $terminateStep }}" role="dialog" aria-modal="true" aria-labelledby="endModalTitle">
+                <div class="end-modal-box">
+                    <small>Step {{ $terminateStep }} of 2</small>
+
+                    @if($terminateStep === 1)
+                        <h4 id="endModalTitle">End this investment early?</h4>
+                        <p>
+                            Your investment is still running. If you wait until {{ $investment->matures_at->format('M d, Y') }},
+                            your full ${{ number_format($investment->amount, 2) }} is returned with no fee.
+                        </p>
+
+                        <dl>
+                            <div><dt>Capital</dt><dd>${{ number_format($investment->amount, 2) }}</dd></div>
+                            <div><dt>Early exit fee ({{ $exit['percent'] }}%)</dt><dd class="is-loss">-${{ number_format($exit['fee'], 2) }}</dd></div>
+                            <div><dt>You will receive</dt><dd>${{ number_format($exit['return'], 2) }}</dd></div>
+                        </dl>
+
+                        <div class="end-modal-actions">
+                            <button type="button" class="keep" wire:click="cancelTerminate">Keep my investment</button>
+                            <button type="button" wire:click="continueTerminate" wire:loading.attr="disabled" wire:target="continueTerminate">Continue</button>
+                        </div>
+                    @else
+                        <div x-data="{ agreed: @entangle('terminateAgreed') }">
+                            <h4 id="endModalTitle">Final confirmation</h4>
+                            <p>
+                                This sends a termination request for {{ $investment->bot->name }}. Once approved, the investment
+                                stops earning and ${{ number_format($exit['return'], 2) }} goes to your main balance.
+                                You cannot cancel the request yourself.
+                            </p>
+
+                            <label>
+                                <input type="checkbox" x-model="agreed">
+                                <span>I understand that I will lose ${{ number_format($exit['fee'], 2) }} and this investment will end.</span>
+                            </label>
+
+                            <div class="end-modal-actions">
+                                <button type="button" class="keep" wire:click="cancelTerminate">Keep my investment</button>
+                                <button type="button" class="end" wire:click="terminateInvestmentConfirmed" :disabled="!agreed" wire:loading.attr="disabled" wire:target="terminateInvestmentConfirmed">
+                                    Yes, terminate
+                                </button>
+                            </div>
+                        </div>
+                    @endif
+                </div>
+            </div>
+        @endif
+
+        <style>
+            .end-early {
+                display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
+                margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--border);
+            }
+            .end-early strong { font-size: 14px; font-weight: 600; color: var(--text-primary); }
+            .end-early p { margin-top: 2px; font-size: 12px; color: var(--text-secondary); }
+            .end-early button {
+                padding: 8px 14px; border-radius: 10px; font-size: 13px; font-weight: 500; cursor: pointer;
+                color: #f87171; background: transparent; border: 1px solid rgba(239,68,68,0.35);
+            }
+            .end-early button:hover { background: rgba(239,68,68,0.08); }
+
+            .end-modal {
+                position: fixed; inset: 0; z-index: 9999; padding: 16px;
+                display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,0.7);
+            }
+            .end-modal-box {
+                width: 100%; max-width: 400px; max-height: 90vh; overflow-y: auto; padding: 22px;
+                border-radius: 16px; background: var(--bg-card, #0f172a); border: 1px solid var(--border);
+            }
+            .end-modal small { font-size: 12px; color: var(--text-secondary); }
+            .end-modal h4 { margin: 4px 0 8px; font-size: 19px; font-weight: 600; color: var(--text-primary); }
+            .end-modal p { font-size: 14px; line-height: 1.55; color: var(--text-secondary); }
+            .end-modal dl { margin-top: 14px; font-size: 14px; }
+            .end-modal dl div { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--border); }
+            .end-modal dt { color: var(--text-secondary); }
+            .end-modal dd { margin: 0; font-weight: 600; color: var(--text-primary); }
+            .end-modal dd.is-loss { color: #f87171; }
+            .end-modal label { display: flex; gap: 10px; margin-top: 14px; font-size: 14px; line-height: 1.5; color: var(--text-primary); cursor: pointer; }
+            .end-modal label input { flex: none; width: 18px; height: 18px; margin-top: 2px; }
+            .end-modal-actions { display: flex; gap: 10px; margin-top: 18px; }
+            .end-modal-actions button {
+                flex: 1; padding: 11px; border-radius: 10px; font-size: 14px; font-weight: 600; cursor: pointer;
+                color: var(--text-secondary); background: transparent; border: 1px solid var(--border);
+            }
+            .end-modal-actions .keep { color: #fff; background: #15803d; border-color: #15803d; }
+            .end-modal-actions .end { color: #fff; background: #dc2626; border-color: #dc2626; }
+            .end-modal-actions button:disabled { opacity: 0.45; cursor: not-allowed; }
+        </style>
 
     </div>
 

@@ -17,7 +17,12 @@ use Number;
 #[Layout('components.layouts.app')]
 class InvestmentItem extends Component {
     public $investment;
-    public $confirmingTerminate = false;
+
+    // 0 = closed, 1 = first confirmation, 2 = final confirmation
+    #[Locked]
+    public $terminateStep = 0;
+    public $terminateAgreed = false;
+
     public $compoundAmount;
     public $showConfirm = false;
     public $type = 'success';
@@ -153,7 +158,7 @@ class InvestmentItem extends Component {
         $this->showConfirm = true;
     }
 
-    public function terminateInvestment() {
+    protected function terminateInvestment() {
         $inv = $this->investment;
         $termination = BotTermination::where([
             'bot_investment_id' => $inv->id
@@ -225,15 +230,51 @@ class InvestmentItem extends Component {
     }
 
     public function confirmTerminate() {
-        $this->confirmingTerminate = true;
+        if (!$this->canTerminate()) return;
+
+        $this->terminateAgreed = false;
+        $this->terminateStep = 1;
+    }
+
+    public function continueTerminate() {
+        if ($this->terminateStep !== 1) return;
+
+        $this->terminateStep = 2;
+    }
+
+    public function cancelTerminate() {
+        $this->terminateStep = 0;
+        $this->terminateAgreed = false;
     }
 
     public function terminateInvestmentConfirmed() {
+        if ($this->terminateStep !== 2 || !$this->terminateAgreed) return;
+
         $this->terminateInvestment();
-        $this->confirmingTerminate = false;
+        $this->cancelTerminate();
+    }
+
+    protected function canTerminate() {
+        return $this->investment->status === BotInvestmentStatus::ACTIVE && !$this->investment->isMatured();
+    }
+
+    // same calculation used when the admin approves the request
+    protected function earlyExit() {
+        $amount = (string) $this->investment->amount;
+        $percent = (string) $this->investment->bot->early_withdrawal_penalty_percent;
+        $fee = bcdiv(bcmul($amount, $percent, 12), '100', 8);
+
+        return [
+            'percent' => rtrim(rtrim(number_format((float) $percent, 2), '0'), '.'),
+            'fee' => $fee,
+            'return' => bcsub($amount, $fee, 8),
+        ];
     }
 
     public function render() {
-        return view('livewire.dashboard.investment-item'); 
+        return view('livewire.dashboard.investment-item', [
+            'canTerminate' => $this->canTerminate(),
+            'exit' => $this->earlyExit(),
+        ]);
     }
 }

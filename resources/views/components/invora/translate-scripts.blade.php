@@ -59,6 +59,76 @@
 
     setGoogtrans(window.ivLang);
 
+    // Money always stays as written ($1,234.56). Every amount is marked notranslate before Google reads it.
+    const money = /(?:[+\-]\s?)?\$(?:\s?\d[\d,]*(?:\.\d+)?(?:\s?[KMB]\b)?\+?)?(?:\s?(?:USDT|USDC|USD)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:USDT|USDC|USD|BTC|ETH)\b|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*\.\d+|\b(?:USDT|USDC|USD)\b/g;
+    const skip = 'script,style,textarea,noscript,font,.notranslate,[translate="no"]';
+
+    function lock(el) {
+        el.classList.add('notranslate');
+        el.setAttribute('translate', 'no');
+        return el;
+    }
+
+    function protectText(node) {
+        const text = node.nodeValue;
+        const parent = node.parentElement;
+        if (!parent || !/[$\d]|USD/.test(text) || parent.closest(skip)) return;
+
+        const parts = text.match(money);
+        if (!parts) return;
+
+        const onlyMoney = !/\p{L}/u.test(text.replace(money, ''));
+        const alone = Array.from(parent.childNodes).every(function (n) {
+            return n === node || n.nodeType === 8 || (n.nodeType === 3 && !n.nodeValue.trim());
+        });
+
+        if ((onlyMoney && alone) || parent.namespaceURI !== 'http://www.w3.org/1999/xhtml') {
+            lock(parent);
+            return;
+        }
+
+        // amount inside a sentence: lock just the amount, the words still get translated
+        const wrap = document.createElement('iv-text');
+        let last = 0;
+        text.replace(money, function (match, index) {
+            wrap.append(text.slice(last, index));
+            const amount = lock(document.createElement('iv-money'));
+            amount.textContent = match;
+            wrap.append(amount);
+            last = index + match.length;
+        });
+        wrap.append(text.slice(last));
+        node.replaceWith(wrap);
+    }
+
+    function protectMoney(root) {
+        if (root.nodeType === 3) return protectText(root);
+        if (root.nodeType !== 1) return;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+        nodes.forEach(protectText);
+    }
+
+    function start() {
+        protectMoney(document.body);
+
+        // Livewire and live prices keep changing the page. A Livewire update also removes our mark, so put it back.
+        new MutationObserver(function (changes) {
+            changes.forEach(function (c) {
+                if (c.type === 'childList') c.addedNodes.forEach(protectMoney);
+                else protectMoney(c.target);
+            });
+        }).observe(document.documentElement, {
+            childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['translate'],
+        });
+
+        const s = document.createElement('script');
+        s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
+        s.async = true;
+        document.head.appendChild(s);
+    }
+
     // if Google still picks another language, set its hidden dropdown directly
     function forceLang() {
         let tries = 0;
@@ -86,9 +156,6 @@
         forceLang();
     };
 
-    const s = document.createElement('script');
-    s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
-    s.async = true;
-    document.head.appendChild(s);
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
 </script>
