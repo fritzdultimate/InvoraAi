@@ -94,6 +94,7 @@ class RankEvaluatorService {
 
             // $volume = BotInvestment::whereIn('user_id', $ids)->sum('amount');
             $volume = Deposit::whereIn('user_id', $ids)
+                ->countsForVolume()
                 ->where('actually_paid', '>', 0)
                 ->sum('actually_paid');
 

@@ -9,7 +9,7 @@ class TeamVolumeService {
 
     public function getPersonalVolume($userId, $start, $end) {
         $personal = Deposit::where('user_id', $userId)
-            ->where('status', 'finished')
+            ->where('status', 'finished')->countsForVolume()
             ->whereBetween('created_at', [$start, $end])
             ->sum('actually_paid');
 
@@ -21,7 +21,7 @@ class TeamVolumeService {
 
         if ($directReferralIds->isNotEmpty()) {
             $directReferrals = Deposit::whereIn('user_id', $directReferralIds)
-                ->where('status', 'finished')
+                ->where('status', 'finished')->countsForVolume()
                 ->whereBetween('created_at', [$start, $end])
                 ->sum('actually_paid');
         }

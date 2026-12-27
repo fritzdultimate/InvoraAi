@@ -76,6 +76,11 @@ class AdminDepositForm
                 ->default(true)
                 ->visible(fn (Get $get) => $get('status') !== 'pending'),
 
+            Toggle::make('count_volume')
+                ->label('Count towards team volume')
+                ->helperText('Turn off so this deposit is left out of the upline\'s team volume, ranks and challenges. You can change it later from the deposit.')
+                ->default(true),
+
             Toggle::make('distribute_bonus')
                 ->label('Distribute referral bonus to upline now')
                 ->helperText('You can also do this later from the deposit.')

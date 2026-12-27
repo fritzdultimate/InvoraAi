@@ -33,7 +33,7 @@ class MyNetwork extends Component
         $network = Referral::where($column, auth()->id())
             ->with('user')
             ->orderByDesc(
-                Deposit::real()
+                Deposit::real()->countsForVolume()
                     ->whereColumn('deposits.user_id', 'referrals.user_id')
                     ->selectRaw('COALESCE(SUM(actually_paid), 0)')
             )
@@ -47,7 +47,7 @@ class MyNetwork extends Component
         // real deposits only: what members actually paid in, never admin top-ups
         $percentage = (float) (UnilevelPercentage::where('level', $this->depth)->value('percentage') ?? 0);
 
-        $volumes = Deposit::real()
+        $volumes = Deposit::real()->countsForVolume()
             ->whereIn('user_id', $network->pluck('user_id'))
             ->groupBy('user_id')
             ->selectRaw('user_id, SUM(actually_paid) as volume')
@@ -60,7 +60,7 @@ class MyNetwork extends Component
             ->selectRaw('from_user_id, SUM(amount) as total')
             ->pluck('total', 'from_user_id');
 
-        $levelVolume = Deposit::real()
+        $levelVolume = Deposit::real()->countsForVolume()
             ->whereIn('user_id', Referral::where($column, auth()->id())->select('user_id'))
             ->sum('actually_paid');
 

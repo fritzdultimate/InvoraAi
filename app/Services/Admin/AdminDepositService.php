@@ -58,6 +58,9 @@ class AdminDepositService
                 'source' => 'admin',
                 'created_by' => auth()->id(),
                 'narration' => $data['note'] ?? null,
+                'excluded_from_volume' => array_key_exists('count_volume', $data) && ! $data['count_volume'],
+                'excluded_at' => array_key_exists('count_volume', $data) && ! $data['count_volume'] ? now() : null,
+                'excluded_by' => array_key_exists('count_volume', $data) && ! $data['count_volume'] ? auth()->id() : null,
                 'received_at' => $settled ? $date : null,
                 'confirmed_at' => $settled ? $date : null,
                 'created_at' => $date,
@@ -82,6 +85,7 @@ class AdminDepositService
             'amount' => $amount,
             'actually_paid' => $paid,
             'credited_wallet' => ! empty($data['credit_wallet']),
+            'counts_for_volume' => ! $deposit->excluded_from_volume,
         ]);
 
         if ($settled && ! empty($data['distribute_bonus'])) {

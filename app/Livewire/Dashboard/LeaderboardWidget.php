@@ -128,6 +128,7 @@ class LeaderboardWidget extends Component
 
         $this->myPV = Deposit::where('user_id', $userId)
             ->where('status', 'finished')
+            ->countsForVolume()
             ->whereBetween('created_at', [
                 $this->challenge->start_at,
                 $this->challenge->end_at,

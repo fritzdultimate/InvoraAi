@@ -29,6 +29,10 @@ class Deposit extends Model {
         'confirmed_at',
         'source',
         'created_by',
+        'excluded_from_volume',
+        'volume_note',
+        'excluded_at',
+        'excluded_by',
     ];
 
     protected $casts = [
@@ -38,6 +42,8 @@ class Deposit extends Model {
         'received_at' => 'datetime',
         'receipt_uploaded_at' => 'datetime',
         'confirmed_at' => 'datetime',
+        'excluded_from_volume' => 'boolean',
+        'excluded_at' => 'datetime',
     ];
 
     public function markFinished(): self {
@@ -87,5 +93,37 @@ class Deposit extends Model {
     public function scopeReal($query) {
         return $query->where('actually_paid', '>', 0)
             ->where(fn ($q) => $q->whereNotNull('nowpayments_invoice_id')->orWhere('source', 'admin'));
+    }
+
+    // deposits that count towards team volume (ranks, network totals, challenges):
+    // everything except the ones an admin excluded on the Deposits page
+    public function scopeCountsForVolume($query) {
+        return $query->where('excluded_from_volume', false);
+    }
+
+    public function excludedBy() {
+        return $this->belongsTo(User::class, 'excluded_by');
+    }
+
+    public function excludeFromVolume(?string $note = null): self {
+        $this->update([
+            'excluded_from_volume' => true,
+            'volume_note' => $note ?: null,
+            'excluded_at' => now(),
+            'excluded_by' => auth()->id(),
+        ]);
+
+        return $this;
+    }
+
+    public function includeInVolume(): self {
+        $this->update([
+            'excluded_from_volume' => false,
+            'volume_note' => null,
+            'excluded_at' => null,
+            'excluded_by' => null,
+        ]);
+
+        return $this;
     }
 }

@@ -39,6 +39,7 @@ class ReferralController extends Controller
                 'team_volume' => $teamVolume,
                 'direct_volume' => $directVolume,
                 'team_deposits' => empty($teamIds) ? 0 : (float) Deposit::whereIn('user_id', $teamIds)
+                    ->countsForVolume()
                     ->where('actually_paid', '>', 0)
                     ->sum('amount'),
                 'total_earned' => (float) ReferralBonus::where('user_id', $user->id)

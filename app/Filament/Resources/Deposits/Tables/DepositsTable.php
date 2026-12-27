@@ -8,6 +8,7 @@ use App\Services\Admin\AdminDepositService;
 use App\Services\DepositService;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
@@ -68,6 +69,16 @@ class DepositsTable
                 TextColumn::make('actually_paid')
                     ->money('usd')
                     ->sortable(),
+                TextColumn::make('excluded_from_volume')
+                    ->label('Team volume')
+                    ->badge()
+                    ->formatStateUsing(fn (bool $state) => $state ? 'Excluded' : 'Counts')
+                    ->color(fn (bool $state) => $state ? 'danger' : 'success')
+                    ->description(fn (Deposit $record) => $record->excluded_from_volume ? $record->volume_note : null)
+                    ->tooltip(fn (Deposit $record) => $record->excluded_from_volume
+                        ? 'Excluded' . ($record->excludedBy ? ' by ' . $record->excludedBy->name : '') . ($record->excluded_at ? ' on ' . $record->excluded_at->format('j M Y, g:i A') : '')
+                        : null)
+                    ->toggleable(),
                 TextColumn::make('source')
                     ->badge()
                     ->formatStateUsing(fn (?string $state) => $state === 'admin' ? 'Admin' : 'Gateway')
@@ -80,6 +91,9 @@ class DepositsTable
             ->filters([
                 SelectFilter::make('source')
                     ->options(['gateway' => 'Gateway', 'admin' => 'Admin']),
+                SelectFilter::make('excluded_from_volume')
+                    ->label('Team volume')
+                    ->options(['0' => 'Counts', '1' => 'Excluded']),
             ])
             ->recordActions([
                 ActionGroup::make([
@@ -152,6 +166,34 @@ class DepositsTable
                             }
                         }),
 
+                    Action::make('excludeFromVolume')
+                        ->label('Exclude from team volume')
+                        ->icon('heroicon-o-no-symbol')
+                        ->color('danger')
+                        ->modalHeading('Exclude from team volume')
+                        ->modalDescription(fn (Deposit $record) => 'The $' . number_format((float) $record->actually_paid, 2) . ' deposit of ' . $record->user?->email . ' will stop counting in the team volume of everyone above them (ranks, network totals and challenges). The user\'s balance and any referral bonus already paid are not touched.')
+                        ->schema([
+                            TextInput::make('note')->label('Reason (optional)')->maxLength(250),
+                        ])
+                        ->modalSubmitActionLabel('Exclude')
+                        ->visible(fn (Deposit $record) => ! $record->excluded_from_volume)
+                        ->action(function (array $data, Deposit $record) {
+                            $record->excludeFromVolume($data['note'] ?? null);
+                            Notification::make()->title('Deposit excluded from team volume')->success()->send();
+                        }),
+
+                    Action::make('includeInVolume')
+                        ->label('Count in team volume again')
+                        ->icon('heroicon-o-arrow-uturn-left')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->modalDescription('This deposit will count in the upline\'s team volume again.')
+                        ->visible(fn (Deposit $record) => $record->excluded_from_volume)
+                        ->action(function (Deposit $record) {
+                            $record->includeInVolume();
+                            Notification::make()->title('Deposit counts in team volume again')->success()->send();
+                        }),
+
                     Action::make('referralBonuses')
                         ->label('Referral bonuses')
                         ->icon('heroicon-o-users')
@@ -168,6 +210,28 @@ class DepositsTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
+                    BulkAction::make('excludeFromVolume')
+                        ->label('Exclude from team volume')
+                        ->icon('heroicon-o-no-symbol')
+                        ->color('danger')
+                        ->schema([
+                            TextInput::make('note')->label('Reason (optional)')->maxLength(250),
+                        ])
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (array $data, Collection $records) {
+                            $records->reject->excluded_from_volume->each->excludeFromVolume($data['note'] ?? null);
+                            Notification::make()->title($records->count() . ' deposit(s) excluded from team volume')->success()->send();
+                        }),
+                    BulkAction::make('includeInVolume')
+                        ->label('Count in team volume again')
+                        ->icon('heroicon-o-arrow-uturn-left')
+                        ->color('success')
+                        ->requiresConfirmation()
+                        ->deselectRecordsAfterCompletion()
+                        ->action(function (Collection $records) {
+                            $records->filter->excluded_from_volume->each->includeInVolume();
+                            Notification::make()->title('Deposits count in team volume again')->success()->send();
+                        }),
                     DeleteBulkAction::make(),
                 ]),
             ]);

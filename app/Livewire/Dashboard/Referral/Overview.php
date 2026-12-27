@@ -33,6 +33,7 @@ class Overview extends Component
         $teamIds = getDownlineUserIds(auth()->id());
 
         $this->totalDeposit = empty($teamIds) ? 0 : Deposit::whereIn('user_id', $teamIds)
+            ->countsForVolume()
             ->where('actually_paid', '>', 0)
             ->sum('amount');
 
