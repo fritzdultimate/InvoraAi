@@ -52,12 +52,10 @@
         location.reload();
     };
 
-    if (window.ivLang === 'en') {
-        clearGoogtrans();
-        return;
-    }
-
-    setGoogtrans(window.ivLang);
+    // The browser's own translate (Chrome, Safari, phones set to another language) can run
+    // while the site is in English, so amounts are always marked. Google only loads for other languages.
+    const english = window.ivLang === 'en';
+    if (english) clearGoogtrans(); else setGoogtrans(window.ivLang);
 
     // Money always stays as written ($1,234.56). Every amount is marked notranslate before Google reads it.
     const money = /(?:[+\-]\s?)?\$(?:\s?\d[\d,]*(?:\.\d+)?(?:\s?[KMB]\b)?\+?)?(?:\s?(?:USDT|USDC|USD)\b)?|\d[\d,]*(?:\.\d+)?\s?(?:USDT|USDC|USD|BTC|ETH)\b|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d*\.\d+|\b(?:USDT|USDC|USD)\b/g;
@@ -122,6 +120,8 @@
         }).observe(document.documentElement, {
             childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['translate'],
         });
+
+        if (english) return;
 
         const s = document.createElement('script');
         s.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit';
