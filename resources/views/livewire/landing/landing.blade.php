@@ -3,6 +3,8 @@
 
     @include('components.landing.banner-area')
 
+    <livewire:landing.stats />
+
     @include('components.landing.who-we-are')
 
     @include('components.landing.features')
