@@ -203,7 +203,7 @@
             <ul>
                 <li>Minimum withdrawal: <strong>${{ $this->minimumWithdrawalAmount() }}</strong></li>
                 <li>Maximum per transaction: <strong>$1,000,000</strong></li>
-                <li>Withdrawals are processed within <strong>24 hours</strong></li>
+                <li>Withdrawals are processed within <strong>1-3 business days</strong></li>
                 <li>Only <strong>one withdrawal request per day</strong> is allowed</li>
                 <li>A <strong>{{ rtrim(rtrim(number_format($this->feePercent, 2), '0'), '.') }}% processing fee</strong> applies to all withdrawals</li>
                 <li>Please <strong>double-check your wallet address</strong> before submitting</li>
