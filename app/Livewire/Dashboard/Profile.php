@@ -3,7 +3,9 @@
 namespace App\Livewire\Dashboard;
 
 use App\Services\UsernameService;
+use App\Support\Countries;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Livewire\Component;
 
 class Profile extends Component
@@ -57,13 +59,14 @@ class Profile extends Component
     try {
             $this->validate([
                 'phone' => ['required', 'string', 'min:7', 'max:20'],
-                'country' => ['required', 'string'],
+                'country' => ['required', Rule::in(config('countries.names'))],
                 'dob' => ['required', 'date', 'before:today'],
                 'fullname' => ['required', 'string', 'max:255'],
             ], [
                 'phone.required' => 'Phone number is required.',
                 'phone.min' => 'Phone number looks too short.',
                 'country.required' => 'Please select your country.',
+                'country.in' => 'Please select your country from the list.',
             ]);
 
             $nameParts = explode(' ', $this->fullname, 2);
@@ -89,7 +92,9 @@ class Profile extends Component
         $this->fullname = $user->firstname . ' ' . $user->lastname;
         $this->phone = $user->phone_number;
         $this->username = $user->name;
-        $this->country = $user->country;
+        // the dropdown needs a name from our list; starts on the detected country until they choose
+        $code = Countries::forUser($user);
+        $this->country = $code ? Countries::name($code) : '';
         
         $this->dob = $user->dob?->format('Y-m-d');
     }

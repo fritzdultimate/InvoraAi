@@ -39,8 +39,8 @@ class NetworkCountries
         $ids = self::referrals($userId, $level)->select('user_id');
 
         $rows = User::whereIn('id', $ids)
-            ->groupBy('country')
-            ->selectRaw('country, COUNT(*) as members, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as recent', [now()->subDays(30)])
+            ->groupBy('country', 'detected_country')
+            ->selectRaw('country, detected_country, COUNT(*) as members, SUM(CASE WHEN created_at >= ? THEN 1 ELSE 0 END) as recent', [now()->subDays(30)])
             ->toBase()
             ->get();
 
@@ -48,31 +48,39 @@ class NetworkCountries
         $volumes = Deposit::real()->countsForVolume()
             ->whereIn('user_id', $ids)
             ->join('users', 'users.id', '=', 'deposits.user_id')
-            ->groupBy('users.country')
-            ->selectRaw('users.country, SUM(actually_paid) as volume')
+            ->groupBy('users.country', 'users.detected_country')
+            ->selectRaw('users.country, users.detected_country, SUM(actually_paid) as volume')
             ->toBase()
             ->get();
 
         $countries = [];
-        $unknown = ['members' => 0, 'volume' => 0.0, 'typed' => []];
+        $unknown = ['members' => 0, 'volume' => 0.0];
+        $unmatched = [];
 
         foreach ($rows as $row) {
-            $code = Countries::code($row->country);
+            $typed = Countries::code($row->country);
+            $code = $typed ?? $row->detected_country;
+
+            if (! $typed) {
+                $unmatched[] = $row->country;
+            }
 
             if (! $code) {
                 $unknown['members'] += (int) $row->members;
-                $unknown['typed'][] = $row->country;
                 continue;
             }
 
             $countries[$code] ??= ['code' => $code, 'name' => Countries::name($code), 'members' => 0, 'recent' => 0, 'volume' => 0.0, 'typed' => []];
             $countries[$code]['members'] += (int) $row->members;
             $countries[$code]['recent'] += (int) $row->recent;
-            $countries[$code]['typed'][] = $row->country;
+
+            if ($typed) {
+                $countries[$code]['typed'][] = $row->country;
+            }
         }
 
         foreach ($volumes as $row) {
-            $code = Countries::code($row->country);
+            $code = Countries::code($row->country) ?? $row->detected_country;
 
             if ($code && isset($countries[$code])) {
                 $countries[$code]['volume'] += (float) $row->volume;
@@ -89,7 +97,7 @@ class NetworkCountries
             $country['share'] = round($country['members'] / $known * 100, 1);
         }
 
-        return ['countries' => $countries, 'unknown' => $unknown, 'known' => $known, 'total' => $known + $unknown['members']];
+        return ['countries' => $countries, 'unknown' => $unknown, 'unmatched' => array_unique($unmatched), 'known' => $known, 'total' => $known + $unknown['members']];
     }
 
     public static function milestone(int $reached): array

@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Models\User;
 use Illuminate\Support\Str;
 
 // country is free text on the profile, so this turns what people typed into one country code
@@ -12,6 +13,12 @@ class Countries
     public static function code(?string $typed): ?string
     {
         return self::lookup()[self::clean((string) $typed)] ?? null;
+    }
+
+    // what the user told us first, then what we detected
+    public static function forUser(User $user): ?string
+    {
+        return self::code($user->country) ?? $user->detected_country;
     }
 
     public static function name(string $code): ?string

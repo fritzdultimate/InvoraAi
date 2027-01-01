@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Mail\VerifyEmailMail;
 use App\Models\User;
+use App\Services\CountryDetector;
 use App\Services\ReferralCreationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -149,6 +150,8 @@ class AuthController extends Controller
             $this->sendVerificationMail($user);
 
             DB::commit();
+
+            CountryDetector::assign($user, $request);
         } catch (\Throwable $e) {
             DB::rollBack();
             Log::error('API registration failed: ' . $e->getMessage(), ['email' => $request->email]);

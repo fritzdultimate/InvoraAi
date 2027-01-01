@@ -5,6 +5,7 @@ namespace App\Livewire\Auth;
 use App\Filament\Pages\RegistrationSettings;
 use App\Mail\VerifyEmailMail;
 use App\Models\User;
+use App\Services\CountryDetector;
 use App\Services\ReferralCreationService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -119,6 +120,8 @@ class  Register extends Component {
             $this->reset('password', 'password_confirmation');
 
             DB::commit();
+
+            CountryDetector::assign($user, request());
             // return redirect()->intended(route('dashboard'));
             return redirect()
                 ->route('login')

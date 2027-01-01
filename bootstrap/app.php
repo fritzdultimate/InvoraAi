@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->appendToGroup('web', \App\Http\Middleware\SecurityHeaders::class);
+        $middleware->appendToGroup('web', \App\Http\Middleware\AssignCountry::class);
+        $middleware->appendToGroup('api', \App\Http\Middleware\AssignCountry::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

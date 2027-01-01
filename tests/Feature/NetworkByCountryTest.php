@@ -6,6 +6,7 @@ use App\Models\Referral;
 use App\Models\User;
 use App\Services\NetworkCountries;
 use App\Support\Countries;
+use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
 
 beforeEach(function () {
@@ -19,6 +20,7 @@ beforeEach(function () {
         'database/migrations/2026_05_20_140025_add_receipt_fields_to_deposits_table.php',
         'database/migrations/2026_11_28_120000_add_source_to_deposits_table.php',
         'database/migrations/2026_12_27_120000_add_excluded_from_volume_to_deposits.php',
+        'database/migrations/2027_01_01_130000_add_detected_country_to_users.php',
     ]]);
 });
 
@@ -94,4 +96,47 @@ it('opens with an empty network', function () {
     Livewire::actingAs(countryUser(null))->test(NetworkByCountry::class)
         ->assertSee('No countries yet')
         ->assertSee('Add your country to your profile');
+});
+
+it('fills in the country from the connection, once', function () {
+    Route::middleware('web')->get('/_country', fn () => 'ok');
+    $user = countryUser(null);
+
+    $this->actingAs($user)->get('/_country', ['CF-IPCountry' => 'XX']);
+    expect($user->fresh()->detected_country)->toBeNull();
+
+    $this->actingAs($user->fresh())->get('/_country', ['CF-IPCountry' => 'DE']);
+    expect($user->fresh()->detected_country)->toBe('de')
+        ->and($user->fresh()->country)->toBeNull();
+
+    // travelling later doesn't move them
+    $this->actingAs($user->fresh())->get('/_country', ['CF-IPCountry' => 'FR']);
+    expect($user->fresh()->detected_country)->toBe('de');
+});
+
+it('leaves a typed country alone and skips admins logged in as the user', function () {
+    Route::middleware('web')->get('/_country', fn () => 'ok');
+    $typed = countryUser('Ghana');
+    $member = countryUser(null);
+
+    $this->actingAs($typed)->get('/_country', ['CF-IPCountry' => 'DE']);
+    $this->actingAs($member)->withSession(['impersonator_id' => 99])->get('/_country', ['CF-IPCountry' => 'NG']);
+
+    expect($typed->fresh()->detected_country)->toBeNull()
+        ->and($member->fresh()->detected_country)->toBeNull();
+});
+
+it('groups detected and typed members together', function () {
+    $me = countryUser('Nigeria');
+    countryUser('Germany', [$me], 'Typed');
+    countryUser(null, [$me], 'Detected')->forceFill(['detected_country' => 'de'])->save();
+    countryUser('Lagos street', [$me], 'Junk')->forceFill(['detected_country' => 'ng'])->save();
+    countryUser(null, [$me], 'Nobody');
+
+    expect(array_column(NetworkCountries::summary($me->id)['countries'], 'members', 'code'))->toBe(['de' => 2, 'ng' => 1]);
+
+    Livewire::actingAs($me)->test(NetworkByCountry::class)
+        ->call('showCountry', 'de')->assertSee('Typed')->assertSee('Detected')->assertDontSee('Junk')
+        ->call('showCountry', 'ng')->assertSee('Junk')->assertDontSee('Nobody')
+        ->call('showCountry', 'none')->assertSee('Nobody')->assertDontSee('Junk');
 });

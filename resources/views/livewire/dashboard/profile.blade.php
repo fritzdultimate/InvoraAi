@@ -228,7 +228,12 @@
 
                     <div class="invora-input">
                         <label>Country</label>
-                        <input type="text" wire:model.defer="country">
+                        <select wire:model.defer="country" style="width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--border-soft);background:#171d30;color:var(--text-primary);font-size:16px;">
+                            <option value="">Select your country</option>
+                            @foreach (config('countries.names') as $name)
+                                <option value="{{ $name }}">{{ $name }}</option>
+                            @endforeach
+                        </select>
                     </div>
 
                     <div class="invora-input">
