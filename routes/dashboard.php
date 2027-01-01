@@ -71,6 +71,7 @@ Route::get('/account/funding-rates', FundingRatesPage::class)->name('funding.liv
     Route::get('/bonuses', \App\Livewire\Dashboard\Referral\Bonuses::class)->name('dashboard.bonuses');
     Route::get('/referrals/direct', DirectReferrals::class)->name('dashboard.referrals.direct');
     Route::get('/referrals/network', \App\Livewire\Dashboard\Referral\MyNetwork::class)->name('dashboard.referrals.network');
+    Route::get('/referrals/countries', \App\Livewire\Dashboard\Referral\NetworkByCountry::class)->name('dashboard.referrals.countries');
     Route::get('/referrals/tree', \App\Livewire\Dashboard\Referral\TreeView::class)->name('dashboard.referrals.tree');
 
     Route::get('/ranking', Ranking::class)->name('ranking');

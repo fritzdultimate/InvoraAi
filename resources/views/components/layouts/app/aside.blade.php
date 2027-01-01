@@ -144,6 +144,13 @@
 					</li>
 
 					<li>
+						<a href="{{ route('dashboard.referrals.countries') }}">
+							<iconify-icon icon="mdi:earth" class="menu-icon"></iconify-icon>
+							<span>Network by Country</span>
+						</a>
+					</li>
+
+					<li>
 						<a href="{{ route('dashboard.referrals.tree') }}">
 							<iconify-icon icon="mdi:source-branch" class="menu-icon"></iconify-icon>
 							<span>Tree</span>
